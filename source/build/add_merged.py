@@ -1,32 +1,64 @@
-# Local councils that were made in 1996 out of separate Arab villages (user, Dec 2026):
-# each village is shown on its own until 1996, the council only from 1996. Locations: Wikipedia (he/en).
-# Rewrites the rows it touches in periods.csv / gone.csv, so re-running is safe.
+# Localities that merged into other localities (user, Dec 2026). Each one is shown on its own until the merger;
+# after it the locality stays on the map, faded, with the type "אוחד ליישוב אחר" (it does not disappear).
+#  - 1996 local councils made of Arab villages: מעלה עירון, בסמ"ה (the council itself only from 1996)
+#  - הוד השרון (1964) from מגדיאל, רמתיים, כפר הדר, רמת הדר; רמתיים + כפר הדר = הדר רמתיים in 1951
+#  - בנימינה-גבעת עדה (2003): the CBS point is בנימינה; גבעת עדה on its own until 2003
+#  - יפו → תל אביב-יפו (1950)
+# Locations: Wikipedia (he/en). Rewrites the rows it touches in periods.csv / gone.csv, so re-running is safe.
 import csv
 B='/home/claude/build/'
 PH=['שם יישוב','שם בתקופה','משנה','עד שנה','סוג יישוב בתקופה','קו רוחב','קו אורך','הערה','מקור']
-MERGED={  # council: [(village, lat, lon, wiki, note)]
- 'מעלה עירון':[('מוסמוס',32.543056,35.156389,'מוסמוס',''),('זלפה',32.548889,35.188056,'זלפה (כפר)',''),
-               ('מושיירפה',32.55,35.15,'en: Musheirifa','מיקום משוער (בוויקיפדיה רק בדיוק של מאית מעלה)'),
-               ('סאלם',32.540556,35.201389,'סאלם (עמק יזרעאל)',''),('ביאדה',32.556389,35.165556,"en: Bayada, Ma'ale Iron",'')],
- 'בסמ"ה':[('ברטעה',32.474417,35.092136,'ברטעה','החלק המערבי, בתחומי ישראל'),('עין א-סהלה',32.4906,35.1167,'עין אל-סהלה',''),
-          ('מועאוויה',32.529167,35.103056,"en: Mu'awiya, Basma",'')],
-}
-def P(n,a,b,t,note='',src=''): return dict(zip(PH,[n,'',str(a),'' if b is None else str(b),t,'','',note,src]))
+MG='אוחד ליישוב אחר'
+U='לפי המשתמש'
+def P(n,a,b,t,note='',src='',nm=''): return dict(zip(PH,[n,nm,str(a),'' if b is None else str(b),t,'','',note,src]))
+def merged(n,y,into,src): return P(n,y,None,MG,'אוחד ל'+into,src)
 OLD=list(csv.DictReader(open(B+'periods.csv',encoding='utf-8')))
 GOLD=list(csv.DictReader(open(B+'gone.csv',encoding='utf-8'))); GH=list(GOLD[0].keys())
 rows={}; gone={}
-for council,vs in MERGED.items():
-    names=', '.join(v[0] for v in vs)
-    rows[council]=[P(council,1996,None,'יישוב עירוני','מועצה מקומית שאיחדה את '+names,src='ויקיפדיה: '+council+'; לפי המשתמש')]
+def G(n,area,g,lat,lon,wk): gone[n]=dict(zip(GH,[n,area,g,str(lat),str(lon),'',wk]))
+
+# --- 1996: Wadi Ara villages ---
+VILL={'מעלה עירון':[('מוסמוס',32.543056,35.156389,'מוסמוס',''),('זלפה',32.548889,35.188056,'זלפה (כפר)',''),
+                    ('מושיירפה',32.55,35.15,'','מיקום משוער (בוויקיפדיה רק בדיוק של מאית מעלה)'),
+                    ('סאלם',32.540556,35.201389,'סאלם (עמק יזרעאל)',''),('ביאדה',32.556389,35.165556,'','')],
+      'בסמ"ה':[('ברטעה',32.474417,35.092136,'ברטעה','החלק המערבי, בתחומי ישראל'),('עין א-סהלה',32.4906,35.1167,'עין אל-סהלה',''),
+               ('מועאוויה',32.529167,35.103056,'','')]}
+for council,vs in VILL.items():
+    rows[council]=[P(council,1996,None,'יישוב עירוני','מועצה מקומית שאיחדה את '+', '.join(v[0] for v in vs),'ויקיפדיה: '+council+'; '+U)]
     for n,lat,lon,wk,note in vs:
-        src='ויקיפדיה: '+wk if not wk.startswith('en:') else 'Wikipedia'+wk[2:]
-        rows[n]=[P(n,1800,1996,'כפר',(note+'; ' if note else '')+f'מ־1996 חלק מ{council}',src=src+'; לפי המשתמש')]
-        gone[n]=dict(zip(GH,[n,'ואדי עארה','לא יהודי',str(lat),str(lon),'',wk if not wk.startswith('en:') else '']))
+        src=('ויקיפדיה: '+wk if wk else 'Wikipedia (en)')+'; '+U
+        rows[n]=[P(n,1800,1996,'כפר',note,src),merged(n,1996,council,src)]
+        G(n,'ואדי עארה','לא יהודי',lat,lon,wk)
+
+# --- הוד השרון ---
+W=lambda a:'ויקיפדיה: '+a
+rows['הוד השרון']=[P('הוד השרון',1964,1990,'יישוב עירוני','מועצה מקומית שאיחדה את מגדיאל, הדר רמתיים ורמת הדר',W('הוד השרון')),
+                   P('הוד השרון',1990,None,'עיר','הוכרזה כעיר',W('הוד השרון'))]
+rows['מגדיאל']=[P('מגדיאל',1924,1942,'מושבה','',W('מגדיאל')),P('מגדיאל',1942,1964,'יישוב עירוני','מועצה מקומית',W('מגדיאל')),merged('מגדיאל',1964,'הוד השרון',W('מגדיאל'))]
+rows['רמתיים']=[P('רמתיים',1925,1951,'מושבה','',W('רמתיים')),P('רמתיים',1951,1964,'יישוב עירוני','מועצה מקומית אחרי האיחוד עם כפר הדר',W('כפר הדר'),nm='הדר רמתיים'),
+               merged('רמתיים',1964,'הוד השרון',W('רמתיים'))]
+rows['כפר הדר']=[P('כפר הדר',1927,1951,'מושבה','',W('כפר הדר')),merged('כפר הדר',1951,'הדר רמתיים (ומ־1964 הוד השרון)',W('כפר הדר'))]
+rows['רמת הדר']=[P('רמת הדר',1938,1964,'מושבה','נוסדה כיישוב חומה ומגדל; הצטרפה להדר רמתיים בשנה לא ידועה',W('רמת הדר')),merged('רמת הדר',1964,'הוד השרון',W('רמת הדר'))]
+G('מגדיאל','השרון','יהודי',32.1613,34.902711,'מגדיאל'); G('רמתיים','השרון','יהודי',32.158109,34.885868,'רמתיים')
+G('כפר הדר','השרון','יהודי',32.152437,34.887839,'כפר הדר'); G('רמת הדר','השרון','יהודי',32.145305,34.879123,'רמת הדר')
+
+# --- בנימינה-גבעת עדה ---
+rows['בנימינה-גבעת עדה']=[P('בנימינה-גבעת עדה',1922,1950,'מושבת ברון','אדמות פיק"א',W('בנימינה'),nm='בנימינה'),
+                          P('בנימינה-גבעת עדה',1950,2003,'יישוב עירוני','מועצה מקומית',W('בנימינה'),nm='בנימינה'),
+                          P('בנימינה-גבעת עדה',2003,None,'יישוב עירוני','אוחדה עם גבעת עדה',W('בנימינה-גבעת עדה'))]
+rows['גבעת עדה']=[P('גבעת עדה',1903,1949,'מושבת יק"א','יק"א רכשה את הכפר מרח ויישבה בו שמונה משפחות',W('גבעת עדה')),
+                  P('גבעת עדה',1949,2003,'יישוב עירוני','מועצה מקומית',W('גבעת עדה')),merged('גבעת עדה',2003,'בנימינה-גבעת עדה',W('גבעת עדה'))]
+G('גבעת עדה','השומרון','יהודי',32.518056,35.044444,'גבעת עדה')
+
+# --- יפו ---
+j=[dict(r) for r in OLD if r['שם יישוב']=='יפו' and r['סוג יישוב בתקופה']!=MG]
+rows['יפו']=j+[merged('יפו',1950,'תל אביב-יפו',j[0]['מקור'])]
+
 out=[r for r in OLD if r['שם יישוב'] not in rows]
 for n in rows: out+=rows[n]
 with open(B+'periods.csv','w',encoding='utf-8',newline='') as f:
     w=csv.DictWriter(f,PH); w.writeheader(); w.writerows(out)
-G=[g for g in GOLD if g['שם יישוב'] not in gone]+list(gone.values())
+GG=[g for g in GOLD if g['שם יישוב'] not in gone]+list(gone.values())
 with open(B+'gone.csv','w',encoding='utf-8',newline='') as f:
-    w=csv.DictWriter(f,GH); w.writeheader(); w.writerows(G)
-print('periods',len(out),'gone',len(G))
+    w=csv.DictWriter(f,GH); w.writeheader(); w.writerows(GG)
+print('periods',len(out),'gone',len(GG))

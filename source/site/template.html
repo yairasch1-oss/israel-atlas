@@ -135,8 +135,8 @@ const fmt=n=>n==null?'—':n.toLocaleString('he-IL');
 /* ---------- categories ---------- */
 const UNK='לא ידוע';
 const CATS={
-  t:{label:'סוג יישוב',order:['עיר','יישוב עירוני','קיבוץ','מושב','מושב שיתופי','יישוב קהילתי','יישוב כפרי','כפר','יישוב מוסדי','שבט בדואי','מושבה','מושבת ברון','מושבת יק"א','מעברה','היאחזות נח"ל','מאחז','התנחלות','ללא אוכלוסייה רשומה'],
-     color:{'עיר':'#1E2328','יישוב עירוני':'#6B7280','קיבוץ':'#D9480F','מושב':'#2F9E44','מושב שיתופי':'#94D82D','יישוב קהילתי':'#1C7ED6','יישוב כפרי':'#7048E8','כפר':'#B08900','יישוב מוסדי':'#868E96','שבט בדואי':'#D6336C','התנחלות':'#C92A2A','מושבה':'#8F5B34','מושבת ברון':'#5C3A21','מושבת יק"א':'#B07A3A','מעברה':'#E8A33D','היאחזות נח"ל':'#5C940D','מאחז':'#E64980','ללא אוכלוסייה רשומה':'#ADB5BD'}},
+  t:{label:'סוג יישוב',order:['עיר','יישוב עירוני','קיבוץ','מושב','מושב שיתופי','יישוב קהילתי','יישוב כפרי','כפר','יישוב מוסדי','שבט בדואי','מושבה','מושבת ברון','מושבת יק"א','מעברה','היאחזות נח"ל','מאחז','התנחלות','אוחד ליישוב אחר','ללא אוכלוסייה רשומה'],
+     color:{'עיר':'#1E2328','יישוב עירוני':'#6B7280','קיבוץ':'#D9480F','מושב':'#2F9E44','מושב שיתופי':'#94D82D','יישוב קהילתי':'#1C7ED6','יישוב כפרי':'#7048E8','כפר':'#B08900','יישוב מוסדי':'#868E96','שבט בדואי':'#D6336C','התנחלות':'#C92A2A','מושבה':'#8F5B34','מושבת ברון':'#5C3A21','מושבת יק"א':'#B07A3A','מעברה':'#E8A33D','היאחזות נח"ל':'#5C940D','מאחז':'#E64980','אוחד ליישוב אחר':'#B4BAC0','ללא אוכלוסייה רשומה':'#ADB5BD'}},
   g:{label:'קבוצת אוכלוסייה',order:['יהודי','לא יהודי','מעורב','שבט בדואי',UNK],
      color:{'יהודי':'#1C7ED6','לא יהודי':'#0CA678','מעורב':'#7048E8','שבט בדואי':'#E8590C',[UNK]:'#ADB5BD'}},
 };
@@ -149,6 +149,8 @@ const yl=v=>v<=YMIN?'לפני 1870':String(v);
 const S={gone:true, size:true, g:new Set(CATS.g.order), t:new Set(CATS.t.order), 
   y0:YMIN, y1:YMAX, yUnk:true, color:'none', playing:false, when:null};
 
+const MG='אוחד ליישוב אחר';
+const isMerged=d=>((d._p?d._p.t:d.t)||'').startsWith(MG);   // merged into another locality: stays on the map, faded
 function periodAt(d,Y){ return d.per.find(p=>p.a<=Y&&(p.b==null||Y<p.b)); }
 function visible(d){
   d._p=null;
@@ -159,7 +161,7 @@ function visible(d){
     else { if(d.yr==null||d.yr>S.when) return false; if(!d.ts.some(t=>S.t.has(t))) return false; }
     const fy=Math.max(YMIN,d._p?d._p.a:d.yr); return fy>=S.y0 && fy<=S.y1;   // periods from 1800 = 'before 1870'
   }
-  if(d.gone&&!S.gone) return false;
+  if(d.gone&&!S.gone&&!isMerged(d)) return false;
   if(!d.ts.some(t=>S.t.has(t))) return false;
   if(d.yr==null) return S.yUnk;
   return d.yr>=S.y0 && d.yr<=S.y1;
@@ -218,6 +220,7 @@ function draw(){
     const r=radius(d); d._x=x; d._y=y; d._r=r;
     ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2);
     const c=dotColor(d);
+    if(isMerged(d)){ ctx.fillStyle=S.color==='none'?'#9AA1A8':c; ctx.globalAlpha=.45; ctx.fill(); ctx.globalAlpha=1; continue; }
     if(d.gone&&!d._p){ ctx.strokeStyle=c; ctx.lineWidth=1.3; ctx.stroke(); continue; }
     ctx.fillStyle=c; ctx.globalAlpha=r>6?.72:.95; ctx.fill(); ctx.globalAlpha=1;
     if(r>2.2){ ctx.strokeStyle='#FBFAF7'; ctx.lineWidth=strokeW; ctx.stroke(); }
@@ -246,7 +249,7 @@ function drawLabels(){
     if(hit(b,d)){ x=d._x+d._r+4; b=[x-2,y-h/2,x+w+2,y+h/2]; if(hit(b,d)) continue; }
     boxes.push(b); n++;
     ctx.lineWidth=3; ctx.strokeStyle='rgba(251,250,247,.9)'; ctx.lineJoin='round';
-    ctx.strokeText(nm(d),x,y); ctx.fillStyle=big?'#1E2328':'#3B4249'; ctx.fillText(nm(d),x,y);
+    ctx.strokeText(nm(d),x,y); ctx.fillStyle=isMerged(d)?'#A3AAB1':(big?'#1E2328':'#3B4249'); ctx.fillText(nm(d),x,y);
   }
 }
 let raf=0; const redraw=()=>{ if(!raf) raf=requestAnimationFrame(()=>{raf=0;draw();}); };
