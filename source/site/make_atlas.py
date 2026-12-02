@@ -143,19 +143,19 @@ function fadedZones(y){
 }
 const LY={base:'map'};
 let READY=false, LASTKEY='';
-const FADE={'fill-color':'#F1F0EB','fill-opacity':['interpolate',['linear'],['zoom'],6,.75,8.8,0]};
+const FADE={'fill-color':'#E4E2DB','fill-opacity':['interpolate',['linear'],['zoom'],6,.9,9,.75,10.5,.35,11.5,0]};   // fades out at street scale, where the Natural Earth edges are too rough
 function addOverlays(){
   const poly=(rings,k)=>({type:'Feature',properties:{k:k||''},geometry:{type:'Polygon',coordinates:rings}});
   map.addSource('nb',{type:'geojson',data:{type:'FeatureCollection',features:GEO.nb2.map(r=>poly(r))}});
-  map.addLayer({id:'nb-fade',type:'fill',source:'nb',maxzoom:9,paint:FADE},'water');
+  map.addLayer({id:'nb-fade',type:'fill',source:'nb',maxzoom:12,paint:FADE},'water');
   const zf=[]; Object.entries(GEO.zones).forEach(([k,ps])=>ps.forEach(r=>zf.push(poly(r,k))));
   map.addSource('zones',{type:'geojson',data:{type:'FeatureCollection',features:zf}});
-  map.addLayer({id:'zone-fade',type:'fill',source:'zones',maxzoom:9,filter:['in',['get','k'],['literal',[]]],paint:FADE},'water');
+  map.addLayer({id:'zone-fade',type:'fill',source:'zones',maxzoom:12,filter:['in',['get','k'],['literal',[]]],paint:FADE},'water');
   map.addLayer({id:'border',type:'line',source:'omt','source-layer':'boundary',filter:B_BASE,
     paint:{'line-color':'#B9BFC3','line-width':['interpolate',['linear'],['zoom'],6,.7,12,1.4]}});
   // 1949 armistice lines (incl. the city line through Jerusalem) for 1949–1966: OpenHistoricalMap, relation 2864015 (CC0)
   map.addSource('arm',{type:'geojson',data:{type:'FeatureCollection',features:[...GEO.arm.wb,...GEO.arm.gaza,...GEO.arm.scopus]   /* + the Mount Scopus enclave (approximate) */.map(c=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:c}}))}});
-  map.addLayer({id:'arm',type:'line',source:'arm',layout:{visibility:'none'},paint:{'line-color':'#A9B0B5','line-width':['interpolate',['linear'],['zoom'],6,.8,12,1.3],'line-dasharray':[3,3]}});
+  map.addLayer({id:'arm',type:'line',source:'arm',layout:{visibility:'none'},paint:{'line-color':'#AEB4B9','line-width':['interpolate',['linear'],['zoom'],6,.8,12,1.5]}});   // 1949–1967: the de facto border, solid
   map.addLayer({id:'border-dash',type:'line',source:'omt','source-layer':'boundary',filter:['==',['get','admin_level'],-1],
     paint:{'line-color':'#A9B0B5','line-width':['interpolate',['linear'],['zoom'],6,.8,12,1.3],'line-dasharray':[3,3]}});
   READY=true; LASTKEY=''; syncLayers();
