@@ -36,5 +36,48 @@ for r in csv.DictReader(open('/home/claude/build/gone.csv',encoding='utf-8')):
     if r['אוכלוסייה בעת הפינוי']: o['pe']=int(r['אוכלוסייה בעת הפינוי'])
     if o['y'] is not None and o['y']<=1800: o['y']=None; o['yn']='ותיק (לפני 1870)'
     out.append(o)
+
+# ---------- sub-groups (user, Dec 2026): CBS 2022 census, threshold 65%, "traditional" counts as mixed ----------
+# census2022_relig.txt: delta-coded locality codes + class. Religion: J/M/C/E/O = that religion >=65%; a/b/c/d/o = mixed, main Jews/Muslims/
+# Christians/Druze/other. Lifestyle (Jewish localities): H/D/R = secular/religious/haredi >=65%; X/Y/Z/W = mixed, main secular/traditional/
+# religious/haredi. Built from "Summarized file of broad geographical units - census 2022" (percentages) and, for localities missing there,
+# "Selected data, by localities and statistical areas - the 2022 Census" (main value; mixed when statistical areas disagree).
+import re
+CEN={}; p0=0
+for x in open('/home/claude/build/census2022_relig.txt').read().strip().split(','):
+    m=re.match(r'(\d+)(.*)',x); p0+=int(m.group(1)); CEN[p0]=m.group(2)
+LIFE={'H':'חילוני','D':'דתי','R':'חרדי'}; LMAIN={'X':'חילוני','Y':'מסורתי','Z':'דתי','W':'חרדי'}
+REL={'M':'סוני','C':'נוצרי','E':'דרוזי'}; RMAIN={'a':'יהודי','b':'מוסלמי','c':'נוצרי','d':'דרוזי','o':'אחר','J':'יהודי','M':'מוסלמי','C':'נוצרי','E':'דרוזי','O':'אחר'}
+# Bedouin localities: CBS type "שבט בדואי" + Hebrew Wikipedia category "יישובים בדואיים בישראל"; Circassian / Shia by hand (user)
+BEDOUIN_WIKI="""א-סייד|אבו קרינאת|אבו תלול|אבטין|אום בטין|אל-פורעה|ביר אל-מכסור|ביר הדאג'|בסמת טבעון|ג'נאביב|ד'הרה|דמיידה|ואדי אל-חמאם|ואדי אל-נעם|זבארגה|זרזיר|ח'וואלד|ח'שם זנה|חוסנייה|חורה|חמדון|טובא-זנגרייה|טייבה (בגליל)|כוחלה|כמאנה|כסייפה|כעביה-טבאש-חג'אג'רה|לקייה|מכחול|מנשית זבדה|סוואעד חמירה|סלאמה|סעווה|עוזייר|ערב א-נעים|ערב א-רמאדין|ערב אל סמניה|ערב אל-עראמשה|ערערה בנגב|קבועה|קודייראת א-צאנע|קסר א-סיר|ראס אל-עין|ראס עלי|רהט|רומת אל-הייב|רכמה|שבלי – אום אל-גנם|שגב שלום|תל שבע|תראבין א-צאנע""".split('|')
+norm=lambda t:re.sub(r"[\s\-–'׳\"()]|יישוב|הגליל|בגליל|בנגב|נגב",'',t).replace('יי','י').replace('וו','ו')
+BED={norm(x) for x in BEDOUIN_WIKI}
+BED|={norm(x) for x in ['אבו קורינאת (יישוב)','אל סייד','כחלה','סלמה','ערב אל נעים','עראמשה','קצר א-סר','רומת הייב',"דריג'את"]}   # same places, CBS spelling
+SUNNI_MERGED={'מוסמוס','זלפה','מושיירפה','סאלם','ביאדה','ברטעה','עין א-סהלה','מועאוויה'}   # Wadi Ara villages (merged 1996), like their councils
+CIRC={'כפר כמא','ריחאניה','ריחאנייה'}; SHIA={"ע'ג'ר"}
+matched=set()
+for o in out:
+    c=CEN.get(o.get('id')); g=o.get('g'); sg=sm=None
+    if g=='יהודי':
+        L=(c or '')[1:]
+        if L in LIFE: sg=LIFE[L]
+        elif L in LMAIN: sg='מעורב'; sm=LMAIN[L]
+        elif (o.get('o') or '') in ('הפועל המזרחי','הקיבוץ הדתי'): sg='דתי'          # not in the census: organisational movement (CBS)
+        elif (o.get('o') or '')=='פועלי אגודת ישראל': sg='חרדי'
+    elif g=='לא יהודי':
+        R=(c or '')[:1]
+        if R in REL: sg=REL[R]
+        elif R in RMAIN: sg='מעורב'; sm=RMAIN[R]
+        if o['n'] in SUNNI_MERGED: sg='סוני'
+        if o['n'] in SHIA: sg,sm='שיעי',None
+        elif o['n'] in CIRC: sg,sm="צ'רקסי",None
+        elif 'שבט בדואי' in (o.get('t') or '') or norm(o['n']) in BED:
+            if sg in (None,'סוני'): sg='בדואי'; matched.add(norm(o['n']))
+    elif g=='מעורב' and c: sm=RMAIN.get(c[:1])
+    if sg: o['sg']=sg
+    if sm: o['sm']=sm
+import collections
+print('sub-groups:',collections.Counter((o.get('g'),o.get('sg')) for o in out if not o.get('gone')))
+
 json.dump({'year':popcol.split()[-1],'rows':out},open('data.json','w'),ensure_ascii=False,separators=(',',':'))
 print(len(out))

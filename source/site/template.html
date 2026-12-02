@@ -146,16 +146,20 @@ const UNK='לא ידוע';
 const CATS={
   t:{label:'סוג יישוב',order:['עיר','יישוב עירוני','קיבוץ','מושב','מושב שיתופי','יישוב קהילתי','יישוב כפרי','כפר','יישוב מוסדי','שבט בדואי','מושבה','מושבת ברון','מושבת יק"א','מעברה','היאחזות נח"ל','מאחז','התנחלות','אוחד ליישוב אחר','ללא אוכלוסייה רשומה'],
      color:{'עיר':'#1E2328','יישוב עירוני':'#6B7280','קיבוץ':'#D9480F','מושב':'#2F9E44','מושב שיתופי':'#94D82D','יישוב קהילתי':'#1C7ED6','יישוב כפרי':'#7048E8','כפר':'#B08900','יישוב מוסדי':'#868E96','שבט בדואי':'#D6336C','התנחלות':'#C92A2A','מושבה':'#8F5B34','מושבת ברון':'#5C3A21','מושבת יק"א':'#B07A3A','מעברה':'#E8A33D','היאחזות נח"ל':'#5C940D','מאחז':'#E64980','אוחד ליישוב אחר':'#B4BAC0','ללא אוכלוסייה רשומה':'#ADB5BD'}},
+  sg:{label:'תת קבוצה',order:['חילוני','דתי','חרדי','סוני','שיעי','בדואי','נוצרי',"צ'רקסי",'דרוזי','מעורב',UNK],
+     color:{'חילוני':'#4DABF7','דתי':'#1864AB','חרדי':'#212529','סוני':'#2B8A3E','שיעי':'#82C91E','בדואי':'#E8590C','נוצרי':'#AE3EC9',"צ'רקסי":'#F59F00','דרוזי':'#C2255C','מעורב':'#868E96',[UNK]:'#CED4DA'}},
   g:{label:'קבוצת אוכלוסייה',order:['יהודי','לא יהודי','מעורב',UNK],
      color:{'יהודי':'#1C7ED6','לא יהודי':'#0CA678','מעורב':'#7048E8',[UNK]:'#ADB5BD'}},
 };
-ROWS.forEach(d=>{ if(!d.g) d.g=UNK; d.ts=(d.t||'').split(/\s*,\s*/).filter(Boolean); d.t=d.ts[0]||''; d.n=d.n.replace(/\s+-\s*/g,'-'); });
+const SUBS={'יהודי':['חילוני','דתי','חרדי','מעורב',UNK],'לא יהודי':['סוני','שיעי','בדואי','נוצרי',"צ'רקסי",'דרוזי','מעורב',UNK]};
+const skey=d=>d.g+'|'+(d.sg||UNK);
+ROWS.forEach(d=>{ if(!d.g) d.g=UNK; if(SUBS[d.g]&&!d.sg) d.sg=UNK; d.ts=(d.t||'').split(/\s*,\s*/).filter(Boolean); d.t=d.ts[0]||''; d.n=d.n.replace(/\s+-\s*/g,'-'); });
 const YMIN=1869, YMAX=Math.max(...ROWS.filter(d=>d.y).map(d=>d.y));
 ROWS.forEach(d=>{ d.yr = d.y!=null ? d.y : (/^ותיק/.test(d.yn||'') ? YMIN : null); });
 const yl=v=>v<=YMIN?'לפני 1870':String(v);
 
 /* ---------- state ---------- */
-const S={gone:false, size:false,   /* both off by default (user) */ g:new Set(CATS.g.order), t:new Set(CATS.t.order), 
+const S={sgk:new Set(Object.entries(SUBS).flatMap(([g,l])=>l.map(x=>g+'|'+x))), gone:false, size:false,   /* both off by default (user) */ g:new Set(CATS.g.order), t:new Set(CATS.t.order), 
   y0:YMIN, y1:YMAX, yUnk:true, color:'none', playing:false, when:null};
 
 const MG='אוחד ליישוב אחר';
@@ -165,6 +169,7 @@ function periodAt(d,Y){ return d.per.find(p=>p.a<=Y&&(p.b==null||Y<p.b)); }
 function visible(d){
   d._p=null;
   if(!S.g.has(d.g)) return false;
+  if(SUBS[d.g]&&!S.sgk.has(skey(d))) return false;
   if(S.when!=null){ // historical map: what existed in that year
     if(d.per){ const p=periodAt(d,S.when); if(!p) return false; d._p=p;
       if(!p.t.split(/\s*,\s*/).some(t=>S.t.has(t))) return false; }
@@ -320,10 +325,12 @@ function onHover(x,y){
 }
 const card=document.getElementById('card');
 card.querySelector('.x').onclick=()=>select(null);
+// sub-group text for the card: "מעורב (בעיקר חילוני)"; for mixed localities (Jerusalem, Akko…) "בעיקר יהודי" (CBS 2022 census)
+function subText(d){ if(d.g==='מעורב') return d.sm?'בעיקר '+d.sm:null; if(!d.sg||d.sg===UNK) return null; return d.sg+(d.sm?` (בעיקר ${d.sm})`:''); }
 function select(d){
   selected=d; redraw();
   if(!d){ card.style.display='none'; return; }
-  const rows=d.area?[['סוג יישוב',d.ts.join(', ')],['מצב',d.gone?'לא קיים':'הוקם מחדש'],['אזור',d.area],['קבוצת אוכלוסייה',d.g],['אוכלוסייה בעת הפינוי',d.pe?fmt(d.pe):null],['ויקיפדיה',`<a href="https://he.wikipedia.org/wiki/${encodeURIComponent(d.wiki.replace(/ /g,'_'))}" target="_blank" rel="noopener" style="color:inherit">${d.wiki}</a>`]]:[['סוג יישוב',d.ts.join(', ')],['קבוצת אוכלוסייה',d.g],['אוכלוסייה '+YEAR,fmt(d.p)],
+  const rows=d.area?[['סוג יישוב',d.ts.join(', ')],['מצב',d.gone?'לא קיים':'הוקם מחדש'],['אזור',d.area],['קבוצת אוכלוסייה',d.g],['אוכלוסייה בעת הפינוי',d.pe?fmt(d.pe):null],['ויקיפדיה',`<a href="https://he.wikipedia.org/wiki/${encodeURIComponent(d.wiki.replace(/ /g,'_'))}" target="_blank" rel="noopener" style="color:inherit">${d.wiki}</a>`]]:[['סוג יישוב',d.ts.join(', ')],['קבוצת אוכלוסייה',d.g],['תת קבוצה',subText(d)],['אוכלוסייה '+YEAR,fmt(d.p)],
     ['שנת ייסוד',d.y?(d.ys?d.y+'* (היו הפסקות — ראו תקופות)':d.per?d.y+' (תקופה נוכחית)':d.y):(d.yn||'—')],['מחוז',d.d],['נפה',d.f],
     ['מעמד',d.m],[d.m==='חלק ממועצה אזורית'?'מועצה אזורית':'רשות',d.k],['תנועה',d.o],["גובה ממוצע",d.h!=null?d.h+' מ\'':null],['סמל יישוב',d.id]]
     .filter(r=>r[1]!=null&&r[1]!=='');
@@ -367,11 +374,26 @@ function refreshCounts(){              // counts and categories of the year on v
     const cnt=countBy(key);
     document.querySelectorAll(`#${id} .opts label`).forEach(l=>{ const n=cnt[l.dataset.k]||0; l.style.display=n?'':'none'; l.querySelector('.n').textContent=fmt(n); });
   }
+  { const m={}; ROWS.forEach(d=>{ if(!typesAt(d)||!SUBS[d.g]) return; const k=skey(d); m[k]=(m[k]||0)+1; });
+    document.querySelectorAll('#p-group .opts label.sub').forEach(l=>{ const n=m[l.dataset.k]||0; l.style.display=n?'':'none'; l.querySelector('.n').textContent=fmt(n); }); }
   const unk=document.getElementById('y-unk').parentElement; unk.style.display=S.when==null?'':'none';
 }
-buildChecks('p-group','g'); buildChecks('p-type','t');
+buildChecks('p-type','t');
+(function buildGroups(){
+  const p=document.getElementById('p-group'), box=p.querySelector('.opts');
+  box.innerHTML=CATS.g.order.map(k=>`<label data-k="${k}"><input type="checkbox" value="${k}" checked><span class="sw" style="background:${CATS.g.color[k]}"></span>${k}<span class="n"></span></label>`+
+    (SUBS[k]?SUBS[k].map(x=>`<label class="sub" data-k="${k}|${x}" style="padding-inline-start:22px;font-size:12.5px"><input type="checkbox" data-sub="${k}|${x}" checked><span class="sw" style="background:${CATS.sg.color[x]};width:8px;height:8px"></span>${x}<span class="n"></span></label>`).join(''):'')).join('');
+  const sync=()=>{ CATS.g.order.forEach(g=>{ if(!SUBS[g]) return; const all=SUBS[g].every(x=>S.sgk.has(g+'|'+x)), none=SUBS[g].every(x=>!S.sgk.has(g+'|'+x));
+      const i=box.querySelector(`input[value="${g}"]`); i.indeterminate=!all&&!none; i.checked=!none; none?S.g.delete(g):S.g.add(g); }); };
+  box.addEventListener('change',e=>{ const t=e.target;
+    if(t.dataset.sub){ t.checked?S.sgk.add(t.dataset.sub):S.sgk.delete(t.dataset.sub); sync(); }
+    else { t.checked?S.g.add(t.value):S.g.delete(t.value); (SUBS[t.value]||[]).forEach(x=>{ const k=t.value+'|'+x; t.checked?S.sgk.add(k):S.sgk.delete(k); box.querySelector(`input[data-sub="${k}"]`).checked=t.checked; }); }
+    update(); });
+  p.querySelectorAll('[data-all],[data-none]').forEach(b=>b.onclick=()=>{ const all=b.hasAttribute('data-all');
+    box.querySelectorAll('input').forEach(i=>{ i.checked=all; i.indeterminate=false; if(i.dataset.sub) all?S.sgk.add(i.dataset.sub):S.sgk.delete(i.dataset.sub); else all?S.g.add(i.value):S.g.delete(i.value); }); update(); });
+})();
 
-const COLORS=[['none','אחיד'],['t','סוג יישוב'],['g','קבוצת אוכלוסייה'],['y','שנת ייסוד']];
+const COLORS=[['none','אחיד'],['t','סוג יישוב'],['g','קבוצת אוכלוסייה'],['sg','תת קבוצה'],['y','שנת ייסוד']];
 document.querySelector('#p-color .opts').innerHTML=COLORS.map(([k,l])=>`<label><input type="radio" name="col" value="${k}" ${k==='none'?'checked':''}> ${l}</label>`).join('');
 document.querySelector('#p-color').addEventListener('change',e=>{ S.color=e.target.value; update(); });
 
@@ -420,7 +442,7 @@ function stopPlay(){ clearTimeout(playT); S.playing=false; playBtn.textContent='
 /* ---------- sync UI ---------- */
 function update(){
   const chip=k=>document.querySelector(`[data-pop="p-${k}"]`);
-  chip('group').classList.toggle('on',S.g.size<CATS.g.order.length);
+  chip('group').classList.toggle('on',S.g.size<CATS.g.order.length||S.sgk.size<Object.values(SUBS).flat().length);
   chip('type').classList.toggle('on',S.t.size<CATS.t.order.length);
   const yOn=S.y0>YMIN||S.y1<YMAX||!S.yUnk;
   chip('year').classList.toggle('on',yOn);
@@ -445,7 +467,7 @@ function update(){
   refreshCounts(); legend(); redraw();
 }
 document.getElementById('reset').onclick=e=>{ e.stopPropagation();
-  ['g','t'].forEach(k=>{S[k]=new Set(CATS[k].order);}); document.querySelectorAll('.pop .opts input[type=checkbox]').forEach(i=>i.checked=true);
+  ['g','t'].forEach(k=>{S[k]=new Set(CATS[k].order);}); S.sgk=new Set(Object.entries(SUBS).flatMap(([g,l])=>l.map(x=>g+'|'+x))); document.querySelectorAll('.pop .opts input[type=checkbox]').forEach(i=>i.checked=true);
   S.y0=YMIN;S.y1=YMAX;y0.value=YMIN;y1.value=YMAX;S.yUnk=true;document.getElementById('y-unk').checked=true;
   S.color='none'; document.querySelector('input[name=col][value=none]').checked=true; S.size=false; S.gone=false; stopPlay(); S.when=null; wY.value=TODAY; update(); };
 

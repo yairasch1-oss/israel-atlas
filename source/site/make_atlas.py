@@ -70,15 +70,9 @@ rep('#zoom button+button{border-top:1px solid var(--line)}','''#zoom button+butt
 #p-layers .seg label:has(input:checked){background:var(--ink);color:#fff}
 #p-layers .seg label+label{border-inline-start:1px solid var(--ink)}
 ''')
-rep('<div id="tip"></div>','''<button id="c-layers" data-pop="p-layers" aria-label="שכבות מפה" title="שכבות מפה"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M9 2.5 16 6.2 9 9.9 2 6.2Z"/><path d="M2 9.2 9 12.9 16 9.2"/><path d="M2 12.2 9 15.9 16 12.2"/></svg></button>
-<div class="pop" id="p-layers" style="width:220px">
-  <h4>רקע</h4>
-  <div class="seg"><label><input type="radio" name="base" value="map" checked>מפה</label><label><input type="radio" name="base" value="relief">תבליט</label></div>
-</div>
-<div id="tip"></div>''')
+# (layer switcher removed Dec 2026: relief and satellite did not add anything — user)
 rep(" legend(); redraw();\n}"," legend(); syncLayers(); redraw();\n}")
 rep('/* ---------- start ---------- */','''/* ---------- layer switcher ---------- */
-document.querySelectorAll('#p-layers input[name=base]').forEach(i=>i.onchange=()=>{ LY.base=i.value; syncLayers(); });
 
 /* ---------- start ---------- */''')
 
@@ -174,7 +168,6 @@ function syncLayers(){
   map.setFilter('zone-fade',['in',['get','k'],['literal',fadedZones(y)]]);
   const pre48=y!=null&&y<1948;                 // before 1948: no borders and no shading at all (user)
   ['border','border-dash','arm','nb-fade','zone-fade'].forEach(id=>{ if(pre48) vis(id,false); else if(id!=='arm') vis(id,true); });
-  document.getElementById('c-layers').classList.toggle('on',b!=='map');
 }
 '''
 rep("/* ---------- projection & view (MapLibre) ---------- */",STYLE+"\n/* ---------- projection & view (MapLibre) ---------- */")
