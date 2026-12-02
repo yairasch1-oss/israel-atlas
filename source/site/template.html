@@ -339,13 +339,26 @@ pops.forEach(p=>p.addEventListener('click',e=>e.stopPropagation()));
 document.addEventListener('click',closePops);
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closePops(); select(null);} });
 
-function countBy(key){ const m={}; ROWS.forEach(d=>(key==='t'?d.ts:[d[key]]).forEach(v=>m[v]=(m[v]||0)+1)); return m; }
+// what a locality is in the year on view (null = did not exist then); everything counted in the menus follows the selected year
+function typesAt(d){
+  if(S.when==null) return HIDE_TODAY.has(d.n)?null:d.ts;
+  if(d.per){ const p=periodAt(d,S.when); return p?p.t.split(/\s*,\s*/):null; }
+  return (d.yr!=null&&d.yr<=S.when)?d.ts:null;
+}
+function countBy(key){ const m={}; ROWS.forEach(d=>{ const ts=typesAt(d); if(!ts) return; (key==='t'?ts:[d[key]]).forEach(v=>m[v]=(m[v]||0)+1); }); return m; }
 function buildChecks(id,key){
-  const p=document.getElementById(id), box=p.querySelector('.opts'), cnt=countBy(key);
-  box.innerHTML=CATS[key].order.filter(k=>cnt[k]).map(k=>`<label><input type="checkbox" value="${k}" checked><span class="sw" style="background:${CATS[key].color[k]}"></span>${k}<span class="n">${fmt(cnt[k])}</span></label>`).join('');
+  const p=document.getElementById(id), box=p.querySelector('.opts');
+  box.innerHTML=CATS[key].order.map(k=>`<label data-k="${k}"><input type="checkbox" value="${k}" checked><span class="sw" style="background:${CATS[key].color[k]}"></span>${k}<span class="n"></span></label>`).join('');
   box.addEventListener('change',e=>{ e.target.checked?S[key].add(e.target.value):S[key].delete(e.target.value); update(); });
   p.querySelectorAll('[data-all],[data-none]').forEach(b=>b.onclick=()=>{
     const all=b.hasAttribute('data-all'); box.querySelectorAll('input').forEach(i=>{i.checked=all; all?S[key].add(i.value):S[key].delete(i.value);}); update(); });
+}
+function refreshCounts(){              // counts and categories of the year on view; empty categories are hidden
+  for(const [id,key] of [['p-group','g'],['p-type','t']]){
+    const cnt=countBy(key);
+    document.querySelectorAll(`#${id} .opts label`).forEach(l=>{ const n=cnt[l.dataset.k]||0; l.style.display=n?'':'none'; l.querySelector('.n').textContent=fmt(n); });
+  }
+  const unk=document.getElementById('y-unk').parentElement; unk.style.display=S.when==null?'':'none';
 }
 buildChecks('p-group','g'); buildChecks('p-type','t');
 
@@ -418,7 +431,7 @@ function update(){
   const n=ROWS.filter(visible).length;
   document.getElementById('count').innerHTML=S.when==null?`מוצגים <b>${fmt(n)}</b> מתוך ${fmt(ROWS.length)} יישובים`:`<b>${fmt(n)}</b> יישובים ב־${yl(S.when)}`;
   document.getElementById('reset').style.display=(yOn||S.g.size<CATS.g.order.length||S.t.size<CATS.t.order.length||S.color!=='none'||!S.size||!S.gone||S.when!=null)?'inline':'none';
-  legend(); redraw();
+  refreshCounts(); legend(); redraw();
 }
 document.getElementById('reset').onclick=e=>{ e.stopPropagation();
   ['g','t'].forEach(k=>{S[k]=new Set(CATS[k].order);}); document.querySelectorAll('.pop .opts input[type=checkbox]').forEach(i=>i.checked=true);
@@ -431,7 +444,7 @@ function legend(){
   if(S.color==='y'){
     el.innerHTML='<h4>שנת ייסוד</h4>'+ERAS.map(e=>`<div class="row"><span class="sw" style="background:${e[2]}"></span>${e[1]}</div>`).join('')+'<div class="row"><span class="sw" style="background:#CED4DA"></span>ללא נתון</div>';
   } else {
-    const c=CATS[S.color], cnt={}; ROWS.forEach(d=>cnt[d[S.color]]=1);
+    const c=CATS[S.color], cnt=countBy(S.color);
     el.innerHTML=`<h4>${c.label}</h4>`+c.order.filter(k=>cnt[k]).map(k=>`<div class="row"><span class="sw" style="background:${c.color[k]}"></span>${k}</div>`).join('');
   }
   el.style.display='block';

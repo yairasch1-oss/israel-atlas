@@ -76,7 +76,7 @@ rep('<div id="tip"></div>','''<button id="c-layers" data-pop="p-layers" aria-lab
   <div class="seg"><label><input type="radio" name="base" value="map" checked>מפה</label><label><input type="radio" name="base" value="relief">תבליט</label></div>
 </div>
 <div id="tip"></div>''')
-rep("  legend(); redraw();\n}","  legend(); syncLayers(); redraw();\n}")
+rep(" legend(); redraw();\n}"," legend(); syncLayers(); redraw();\n}")
 rep('/* ---------- start ---------- */','''/* ---------- layer switcher ---------- */
 document.querySelectorAll('#p-layers input[name=base]').forEach(i=>i.onchange=()=>{ LY.base=i.value; syncLayers(); });
 
