@@ -16,7 +16,7 @@ rep('#map{position:absolute;inset:0;touch-action:none;cursor:grab}\n#map.drag{cu
     '#gl{position:absolute;inset:0}\n#map{position:absolute;inset:0;pointer-events:none;z-index:1}\n#credit a{color:inherit}')
 rep('<canvas id="map"></canvas>','<div id="gl"></div>\n<canvas id="map"></canvas>')
 rep('<div id="credit">נתונים: הלשכה המרכזית לסטטיסטיקה · Natural Earth</div>',
-    '<div id="credit">נתונים: הלשכה המרכזית לסטטיסטיקה, ויקיפדיה · מפה: <a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">© OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap</a> · תבליט: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank">AWS Terrain Tiles</a></div>')
+    '<div id="credit">נתונים: הלשכה המרכזית לסטטיסטיקה, ויקיפדיה · מפה: <a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank">© OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap</a> · תבליט: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank">AWS Terrain Tiles</a> · קווי 1949: <a href="https://www.openhistoricalmap.org" target="_blank">OpenHistoricalMap</a></div>')
 
 # ---------- projection & view ----------
 old_view=T[T.index('/* ---------- projection & view ---------- */'):T.index('ROWS.forEach(d=>{ const pp=d.p||d.pe;')]
@@ -125,7 +125,7 @@ const B_GL=['any',['all',['==',['get','adm0_l'],'ISR'],NOSIDE('adm0_r')],['all',
 const B_JW=['any',['all',['==',['get','adm0_l'],'JOR'],NOSIDE('adm0_r')],['all',['==',['get','adm0_r'],'JOR'],NOSIDE('adm0_l')]];
 const B_SY=['==',['get','claimed_by'],'SY'], B_IL=['==',['get','claimed_by'],'IL'];
 function borderFilters(y){
-  const now=y==null, gl=now||y>=1949, jw=now||y<1948||y>=1967, il=now||y>=1967, syDash=now||y>=1967;
+  const now=y==null, gl=now||y>=1967,   /* 1949–1966: the armistice line itself (layer arm), not today's line */ jw=now||y<1948||y>=1967, il=now||y>=1967, syDash=now||y>=1967;
   const solid=['all',B_BASE,['!',B_GL],['!',B_JW],['!',B_IL],['!',B_SY]];
   const extra=[]; if(jw) extra.push(B_JW); if(il) extra.push(B_IL); if(!syDash) extra.push(B_SY);
   const dash=[]; if(gl) dash.push(B_GL); if(syDash) dash.push(B_SY);
@@ -153,6 +153,9 @@ function addOverlays(){
   map.addLayer({id:'zone-fade',type:'fill',source:'zones',maxzoom:9,filter:['in',['get','k'],['literal',[]]],paint:FADE},'water');
   map.addLayer({id:'border',type:'line',source:'omt','source-layer':'boundary',filter:B_BASE,
     paint:{'line-color':'#B9BFC3','line-width':['interpolate',['linear'],['zoom'],6,.7,12,1.4]}});
+  // 1949 armistice lines (incl. the city line through Jerusalem) for 1949–1966: OpenHistoricalMap, relation 2864015 (CC0)
+  map.addSource('arm',{type:'geojson',data:{type:'FeatureCollection',features:[...GEO.arm.wb,...GEO.arm.gaza].map(c=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:c}}))}});
+  map.addLayer({id:'arm',type:'line',source:'arm',layout:{visibility:'none'},paint:{'line-color':'#A9B0B5','line-width':['interpolate',['linear'],['zoom'],6,.8,12,1.3],'line-dasharray':[3,3]}});
   map.addLayer({id:'border-dash',type:'line',source:'omt','source-layer':'boundary',filter:['==',['get','admin_level'],-1],
     paint:{'line-color':'#A9B0B5','line-width':['interpolate',['linear'],['zoom'],6,.8,12,1.3],'line-dasharray':[3,3]}});
   READY=true; LASTKEY=''; syncLayers();
@@ -167,6 +170,7 @@ function syncLayers(){
   map.setPaintProperty('hillshade','hillshade-exaggeration',b==='relief'
     ?['interpolate',['linear'],['zoom'],6,.7,10,.55,14,.35]:['interpolate',['linear'],['zoom'],6,.35,10,.25,14,.15]);
   const f=borderFilters(y); map.setFilter('border',f.solid); map.setFilter('border-dash',f.dash);
+  vis('arm',y!=null&&y>=1949&&y<1967);
   map.setFilter('zone-fade',['in',['get','k'],['literal',fadedZones(y)]]);
   document.getElementById('c-layers').classList.toggle('on',b!=='map');
 }
@@ -177,7 +181,8 @@ assert 'view.' not in T and 'baseS' not in T, [m.start() for m in re.finditer(r'
 open('/home/claude/site/atlas_template.html','w',encoding='utf-8').write(T)
 os.makedirs('/home/claude/israel-atlas',exist_ok=True)
 _g=json.load(open('/home/claude/site/geo.json'))
-out=T.replace('/*GEO*/null',json.dumps({k:_g[k] for k in ('nb2','zones')},separators=(',',':'))).replace('/*DATA*/null',open('/home/claude/site/data.json').read())
+_g['arm']=json.load(open('/home/claude/site/armistice.json'))
+out=T.replace('/*GEO*/null',json.dumps({k:_g[k] for k in ('nb2','zones','arm')},separators=(',',':'))).replace('/*DATA*/null',open('/home/claude/site/data.json').read())
 open('/home/claude/israel-atlas/index.html','w',encoding='utf-8').write(out)
 # syntax check of the inline script
 s=out[out.rindex('<script>')+8:out.rindex('</script>')]
