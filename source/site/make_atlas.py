@@ -154,7 +154,7 @@ function addOverlays(){
   map.addLayer({id:'border',type:'line',source:'omt','source-layer':'boundary',filter:B_BASE,
     paint:{'line-color':'#B9BFC3','line-width':['interpolate',['linear'],['zoom'],6,.7,12,1.4]}});
   // 1949 armistice lines (incl. the city line through Jerusalem) for 1949–1966: OpenHistoricalMap, relation 2864015 (CC0)
-  map.addSource('arm',{type:'geojson',data:{type:'FeatureCollection',features:[...GEO.arm.wb,...GEO.arm.gaza].map(c=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:c}}))}});
+  map.addSource('arm',{type:'geojson',data:{type:'FeatureCollection',features:[...GEO.arm.wb,...GEO.arm.gaza,...GEO.arm.scopus]   /* + the Mount Scopus enclave (approximate) */.map(c=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:c}}))}});
   map.addLayer({id:'arm',type:'line',source:'arm',layout:{visibility:'none'},paint:{'line-color':'#A9B0B5','line-width':['interpolate',['linear'],['zoom'],6,.8,12,1.3],'line-dasharray':[3,3]}});
   map.addLayer({id:'border-dash',type:'line',source:'omt','source-layer':'boundary',filter:['==',['get','admin_level'],-1],
     paint:{'line-color':'#A9B0B5','line-width':['interpolate',['linear'],['zoom'],6,.8,12,1.3],'line-dasharray':[3,3]}});
