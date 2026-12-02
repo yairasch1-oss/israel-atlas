@@ -279,6 +279,8 @@ function syncLayers(){
   const f=borderFilters(y); map.setFilter('border',f.solid); map.setFilter('border-dash',f.dash);
   vis('arm',y!=null&&y>=1949&&y<1967);
   map.setFilter('zone-fade',['in',['get','k'],['literal',fadedZones(y)]]);
+  const pre48=y!=null&&y<1948;                 // before 1948: no borders and no shading at all (user)
+  ['border','border-dash','arm','nb-fade','zone-fade'].forEach(id=>{ if(pre48) vis(id,false); else if(id!=='arm') vis(id,true); });
   document.getElementById('c-layers').classList.toggle('on',b!=='map');
 }
 
