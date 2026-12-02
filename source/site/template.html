@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>יישובי ישראל — מפה</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --sea:#E4E9EB; --land:#FBFAF7; --near:#EFEEEA; --ink:#1E2328; --ink2:#5B636B; --line:#D5D8DA;
+  --chip:#FFFFFF; --chipOn:#1E2328; --accent:#1E2328;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--sea);font-family:Heebo,system-ui,sans-serif;color:var(--ink);overflow:hidden}
+#map{position:absolute;inset:0;touch-action:none;cursor:grab}
+#map.drag{cursor:grabbing}
+/* top bar */
+#bar{position:absolute;top:0;inset-inline:0;display:flex;align-items:center;gap:8px;padding:12px 16px;
+  background:rgba(251,250,247,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);z-index:5;
+  overflow-x:auto;scrollbar-width:none}
+#bar::-webkit-scrollbar{display:none}
+#title{font-weight:700;font-size:15px;white-space:nowrap;margin-inline-end:8px;letter-spacing:-.01em}
+.chip{position:relative;flex:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--ink);
+  border-radius:16px;background:var(--chip);font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer;white-space:nowrap;user-select:none}
+.chip:hover{background:#F1F0EC}
+.chip.on{background:var(--chipOn);color:#fff}
+.chip .car{font-size:9px;opacity:.7}
+.sep{flex:none;width:1px;height:20px;background:var(--line);margin:0 2px}
+#count{margin-inline-start:auto;font-size:13px;color:var(--ink2);white-space:nowrap;padding-inline-start:12px}
+#count b{color:var(--ink);font-weight:500}
+#reset{border:0;background:none;font:inherit;font-size:13px;color:var(--ink2);text-decoration:underline;cursor:pointer;white-space:nowrap;display:none}
+/* popovers */
+.pop{position:absolute;z-index:20;background:#fff;border:1px solid var(--ink);border-radius:10px;padding:12px 14px;min-width:200px;
+  box-shadow:0 8px 24px rgba(0,0,0,.08);font-size:13.5px;display:none}
+.pop.show{display:block}
+.pop h4{margin:0 0 8px;font-size:12px;font-weight:500;color:var(--ink2)}
+.pop label{display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer}
+.pop label .n{margin-inline-start:auto;color:var(--ink2);font-size:12px}
+.pop .sw{width:10px;height:10px;border-radius:50%;flex:none}
+.pop .acts{display:flex;gap:12px;margin-bottom:6px;padding-bottom:8px;border-bottom:1px solid #eee}
+.pop .acts button{border:0;background:none;font:inherit;font-size:12.5px;color:var(--ink2);text-decoration:underline;cursor:pointer;padding:0}
+input[type=checkbox],input[type=radio]{accent-color:var(--ink);margin:0}
+/* year */
+.yin{font:inherit;font-weight:300;color:inherit;width:4.2ch;text-align:center;border:0;border-bottom:1px solid transparent;background:transparent;padding:0;outline:none;cursor:text;font-variant-numeric:tabular-nums;transition:border-color .15s}
+.yin:hover{border-bottom-color:#D5D7D6}.yin:focus{border-bottom-color:#1E2328}
+.yr{display:flex;justify-content:space-between;font-size:22px;font-weight:300;margin:2px 0 6px;font-variant-numeric:tabular-nums}
+.dual{position:relative;height:28px;direction:rtl}
+.dual input{position:absolute;inset:0;width:100%;pointer-events:none;-webkit-appearance:none;appearance:none;background:none;margin:0}
+.dual input::-webkit-slider-thumb{pointer-events:auto;-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--ink);border:2px solid #fff;box-shadow:0 0 0 1px var(--ink);cursor:pointer}
+.dual input::-moz-range-thumb{pointer-events:auto;width:12px;height:12px;border-radius:50%;background:var(--ink);border:2px solid #fff;box-shadow:0 0 0 1px var(--ink);cursor:pointer}
+.dual .track{position:absolute;top:13px;left:0;right:0;height:2px;background:#ddd}
+.dual .fill{position:absolute;top:13px;height:2px;background:var(--ink)}
+.play{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px;height:32px;border:1px solid var(--ink);border-radius:16px;background:#fff;font:inherit;font-size:13px;cursor:pointer}
+.play:hover{background:#F1F0EC}
+.quick button{border:1px solid #ccc;background:#fff;border-radius:12px;padding:2px 10px;font:inherit;font-size:12.5px;cursor:pointer}.quick button:hover{border-color:#1E2328}.quick button.on{background:#1E2328;color:#fff;border-color:#1E2328}
+/* zoom */
+#zoom{position:absolute;top:72px;right:16px;z-index:4;display:flex;flex-direction:column;border:1px solid var(--ink);border-radius:8px;overflow:hidden;background:#fff}
+#zoom button{width:34px;height:34px;border:0;background:#fff;font:inherit;font-size:18px;font-weight:300;cursor:pointer;color:var(--ink)}
+#zoom button:hover{background:#F1F0EC}
+#zoom button+button{border-top:1px solid var(--line)}
+/* tooltip */
+#tip{position:absolute;z-index:6;pointer-events:none;background:var(--ink);color:#fff;border-radius:6px;padding:6px 10px;font-size:12.5px;line-height:1.45;white-space:nowrap;display:none;transform:translate(50%,-100%)}
+#tip b{font-weight:500;font-size:13.5px}
+#tip span{opacity:.75}
+/* info card */
+#card{position:absolute;left:16px;top:72px;width:280px;max-height:calc(100% - 96px);overflow:auto;z-index:6;background:#fff;border:1px solid var(--ink);border-radius:12px;padding:16px 18px;display:none;font-size:13px}
+#card h2{margin:0;font-size:20px;font-weight:500;letter-spacing:-.01em}
+#card .en{color:var(--ink2);font-size:12.5px;margin-bottom:12px;direction:ltr;text-align:right}
+#card dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0}
+#card dt{color:var(--ink2)}
+#card dd{margin:0;font-variant-numeric:tabular-nums}
+#card .x{position:absolute;left:10px;top:8px;border:0;background:none;font-size:20px;cursor:pointer;color:var(--ink2)}
+/* legend */
+#legend{position:absolute;left:16px;bottom:16px;z-index:4;background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12px;display:none;max-width:220px}
+#legend h4{margin:0 0 6px;font-size:11.5px;font-weight:500;color:var(--ink2)}
+#legend .row{display:flex;align-items:center;gap:7px;padding:2px 0}
+#legend .sw{width:9px;height:9px;border-radius:50%}
+#legend .grad{height:8px;border-radius:4px;margin:4px 0 2px}
+#legend .ends{display:flex;justify-content:space-between;color:var(--ink2)}
+#bigyear{position:absolute;right:24px;bottom:24px;font-size:88px;font-weight:300;color:var(--ink);opacity:.9;z-index:3;pointer-events:none;display:none;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+#credit{position:absolute;right:16px;bottom:10px;font-size:11px;color:var(--ink2);z-index:3}
+@media (max-width:640px){#card{left:8px;right:8px;width:auto;top:auto;bottom:8px;max-height:45%}#bigyear{font-size:56px}}
+</style>
+</head>
+<body>
+<canvas id="map"></canvas>
+<div id="bar">
+  <div id="title">יישובי ישראל</div>
+  <button class="chip" data-pop="p-when" id="c-when">מפה בשנה: 2026 <span class="car">▼</span></button>
+  <div class="sep"></div>
+  <button class="chip on" id="c-size">גודל לפי אוכלוסייה</button>
+  <div class="sep"></div>
+  <button class="chip" data-pop="p-group">קבוצת אוכלוסייה <span class="car">▼</span></button>
+  <button class="chip" data-pop="p-type">סוג יישוב <span class="car">▼</span></button>
+  <button class="chip" data-pop="p-year">שנת ייסוד <span class="car">▼</span></button>
+  <button class="chip on" id="c-gone"><span style="display:inline-block;width:9px;height:9px;border:1.5px solid currentColor;border-radius:50%"></span> יישובים שאינם קיימים</button>
+  <div class="sep"></div>
+  <button class="chip" data-pop="p-color">צבע: אחיד <span class="car">▼</span></button>
+  <button id="reset">איפוס</button>
+  <div id="count"></div>
+</div>
+<div class="pop" id="p-group"><h4>קבוצת אוכלוסייה</h4><div class="acts"><button data-all>הכל</button><button data-none>נקה</button></div><div class="opts"></div></div>
+<div class="pop" id="p-type"><h4>סוג יישוב</h4><div style="font-size:11.5px;color:#868E96;margin:-4px 0 6px">יישוב עם כמה סוגים מוצג אם אחד מהם מסומן</div><div class="acts"><button data-all>הכל</button><button data-none>נקה</button></div><div class="opts"></div></div>
+<div class="pop" id="p-year">
+  <h4>סינון לפי שנת ייסוד (של התקופה הנוכחית)</h4>
+  <div class="yr"><span id="y-from"></span><span id="y-to"></span></div>
+  <div class="dual"><div class="track"></div><div class="fill"></div><input type="range" id="y0"><input type="range" id="y1"></div>
+  <label style="margin-top:8px"><input type="checkbox" id="y-unk" checked> כולל יישובים חדשים ללא נתון <span class="n" id="y-unk-n"></span></label>
+</div>
+<div class="pop" id="p-when" style="width:300px">
+  <h4>הצג את המפה כפי שהייתה בשנה</h4>
+  <div class="yr" style="justify-content:center;font-size:30px"><input id="w-label" class="yin" inputmode="numeric" maxlength="4" value="2026" title="אפשר גם להקליד שנה" aria-label="שנה"></div>
+  <input type="range" id="w-year" style="width:100%;direction:rtl;accent-color:#1E2328">
+  <div class="quick" style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px"></div>
+  <div style="border-top:1px solid #eee;margin-top:10px;padding-top:10px">
+    <h4>אנימציה</h4>
+    <div style="display:flex;align-items:center;gap:8px;font-size:13px">משנה <input type="number" id="a-from" style="width:72px;font:inherit;padding:3px 6px;border:1px solid #ccc;border-radius:6px"> עד <input type="number" id="a-to" style="width:72px;font:inherit;padding:3px 6px;border:1px solid #ccc;border-radius:6px"></div>
+    <button class="play" id="play">▶ הפעל</button>
+  </div>
+</div>
+<div class="pop" id="p-color"><h4>צבע הנקודות לפי</h4><div class="opts"></div></div>
+<div id="zoom"><button id="zin" aria-label="התקרב">+</button><button id="zout" aria-label="התרחק">−</button></div>
+<div id="tip"></div>
+<div id="card"><button class="x" aria-label="סגור">×</button><div class="body"></div></div>
+<div id="legend"></div>
+<div id="bigyear"></div>
+<div id="credit">נתונים: הלשכה המרכזית לסטטיסטיקה · Natural Earth</div>
+<script>
+const GEO=/*GEO*/null;
+const DATA=/*DATA*/null;
+const ROWS=DATA.rows, YEAR=DATA.year;
+const fmt=n=>n==null?'—':n.toLocaleString('he-IL');
+
+/* ---------- categories ---------- */
+const UNK='לא ידוע';
+const CATS={
+  t:{label:'סוג יישוב',order:['עיר','יישוב עירוני','קיבוץ','מושב','מושב שיתופי','יישוב קהילתי','יישוב כפרי','כפר','יישוב מוסדי','שבט בדואי','מושבה','מושבת ברון','מעברה','היאחזות נח"ל','מאחז','התנחלות','ללא אוכלוסייה רשומה'],
+     color:{'עיר':'#1E2328','יישוב עירוני':'#6B7280','קיבוץ':'#D9480F','מושב':'#2F9E44','מושב שיתופי':'#94D82D','יישוב קהילתי':'#1C7ED6','יישוב כפרי':'#7048E8','כפר':'#B08900','יישוב מוסדי':'#868E96','שבט בדואי':'#D6336C','התנחלות':'#C92A2A','מושבה':'#8F5B34','מושבת ברון':'#5C3A21','מעברה':'#E8A33D','היאחזות נח"ל':'#5C940D','מאחז':'#E64980','ללא אוכלוסייה רשומה':'#ADB5BD'}},
+  g:{label:'קבוצת אוכלוסייה',order:['יהודי','לא יהודי','מעורב','שבט בדואי',UNK],
+     color:{'יהודי':'#1C7ED6','לא יהודי':'#0CA678','מעורב':'#7048E8','שבט בדואי':'#E8590C',[UNK]:'#ADB5BD'}},
+};
+ROWS.forEach(d=>{ if(!d.g) d.g=UNK; d.ts=(d.t||'').split(/\s*,\s*/).filter(Boolean); d.t=d.ts[0]||''; d.n=d.n.replace(/\s+-\s*/g,'-'); });
+const YMIN=1869, YMAX=Math.max(...ROWS.filter(d=>d.y).map(d=>d.y));
+ROWS.forEach(d=>{ d.yr = d.y!=null ? d.y : (/^ותיק/.test(d.yn||'') ? YMIN : null); });
+const yl=v=>v<=YMIN?'לפני 1870':String(v);
+
+/* ---------- state ---------- */
+const S={gone:true, size:true, g:new Set(CATS.g.order), t:new Set(CATS.t.order), 
+  y0:YMIN, y1:YMAX, yUnk:true, color:'none', playing:false, when:null};
+
+function periodAt(d,Y){ return d.per.find(p=>p.a<=Y&&(p.b==null||Y<p.b)); }
+function visible(d){
+  d._p=null;
+  if(!S.g.has(d.g)) return false;
+  if(S.when!=null){ // historical map: what existed in that year
+    if(d.per){ const p=periodAt(d,S.when); if(!p) return false; d._p=p;
+      if(!p.t.split(/\s*,\s*/).some(t=>S.t.has(t))) return false; }
+    else { if(d.yr==null||d.yr>S.when) return false; if(!d.ts.some(t=>S.t.has(t))) return false; }
+    const fy=d._p?d._p.a:d.yr; return fy>=S.y0 && fy<=S.y1;
+  }
+  if(d.gone&&!S.gone) return false;
+  if(!d.ts.some(t=>S.t.has(t))) return false;
+  if(d.yr==null) return S.yUnk;
+  return d.yr>=S.y0 && d.yr<=S.y1;
+}
+const ERAS=[[1869,'לפני 1870','#EBC75C'],[1917,'\u20661870–1917\u2069','#F59F00'],[1947,'\u20661918–1947\u2069','#E8590C'],[1966,'\u20661948–1966\u2069','#E03131'],[1989,'\u20661967–1989\u2069','#A61E4D'],[9999,'1990 ואילך','#4B1A6B']];
+function yearColor(y){ if(y==null) return '#CED4DA'; return ERAS.find(e=>y<=e[0])[2]; }
+function dotColor(d){
+  if(S.color==='none') return '#1E2328';
+  if(S.color==='y') return yearColor(d._p?d._p.a:d.yr);
+  if(S.color==='t'&&d._p) return CATS.t.color[d._p.t.split(/\s*,\s*/)[0]]||'#ADB5BD';
+  return CATS[S.color].color[d[S.color]]||'#ADB5BD';
+}
+
+/* ---------- projection & view ---------- */
+const LAT0=31.5, KX=Math.cos(LAT0*Math.PI/180);
+const cv=document.getElementById('map'), ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1, view={cx:35.0, cy:31.4, s:200}, baseS=200;
+const px=(lon,lat)=>[W/2+(lon-view.cx)*KX*view.s, H/2-(lat-view.cy)*view.s];
+const unpx=(x,y)=>[view.cx+(x-W/2)/(KX*view.s), view.cy-(y-H/2)/view.s];
+function fit(){
+  const top=64, pad=28;
+  const sw=(W-pad*2)/((35.95-34.2)*KX), sh=(H-top-pad*2)/(33.42-29.45);
+  baseS=Math.min(sw,sh); view.s=baseS; view.cx=35.08; view.cy=31.43 + (top/2)/view.s;
+}
+function resize(){
+  DPR=window.devicePixelRatio||1; W=innerWidth; H=innerHeight;
+  cv.width=W*DPR; cv.height=H*DPR; cv.style.width=W+'px'; cv.style.height=H+'px';
+}
+ROWS.forEach(d=>{ const pp=d.p||d.pe; d.r0 = pp ? Math.sqrt(pp) : 0; });
+function radius(d){
+  const z=Math.pow(view.s/baseS,.38);
+  if(!S.size||S.when!=null) return 2.6*z;  // historical view: no sizes by today's population (until per-year data)
+  if(!d.r0) return (d.gone?1.8:1.1)*z;
+  return (1.1+d.r0/46)*z;
+}
+
+/* ---------- drawing ---------- */
+function path(rings){
+  for(const r of rings){ r.forEach(([x,y],i)=>{const p=px(x,y); i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]);}); ctx.closePath(); }
+}
+let VIS=[], LABELS=[];
+function draw(){
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.fillStyle='#E4E9EB'; ctx.fillRect(0,0,W,H);
+  ctx.beginPath(); GEO.neighbors.forEach(path); ctx.fillStyle='#EFEEEA'; ctx.fill('evenodd');
+  ctx.strokeStyle='#D5D7D6'; ctx.lineWidth=.8; ctx.stroke();
+  ctx.beginPath(); GEO.israel.forEach(p=>path([p[0]])); ctx.fillStyle='#FBFAF7'; ctx.fill('nonzero');
+  ctx.beginPath(); GEO.lakes.forEach(path); ctx.fillStyle='#E4E9EB'; ctx.fill('evenodd');
+  ctx.setLineDash([3,3]); ctx.strokeStyle='#C9CDD0'; ctx.lineWidth=.8;
+  ctx.beginPath(); GEO.lines.forEach(r=>path([r])); ctx.stroke(); ctx.setLineDash([]);
+
+  VIS=ROWS.filter(visible).sort((a,b)=>(b.p||0)-(a.p||0));
+  const strokeW=Math.min(1,.5*Math.pow(view.s/baseS,.3));
+  for(const d of VIS){
+    const [x,y]=d._p&&d._p.lat?px(d._p.lon,d._p.lat):px(d.lon,d.lat); if(x<-40||y<-40||x>W+40||y>H+40){d._x=null;continue;}
+    const r=radius(d); d._x=x; d._y=y; d._r=r;
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2);
+    const c=dotColor(d);
+    if(d.gone&&!d._p){ ctx.strokeStyle=c; ctx.lineWidth=1.3; ctx.stroke(); continue; }
+    ctx.fillStyle=c; ctx.globalAlpha=r>6?.72:.95; ctx.fill(); ctx.globalAlpha=1;
+    if(r>2.2){ ctx.strokeStyle='#FBFAF7'; ctx.lineWidth=strokeW; ctx.stroke(); }
+  }
+  if(hover&&hover._x!=null){ ctx.beginPath(); ctx.arc(hover._x,hover._y,hover._r+3,0,Math.PI*2); ctx.strokeStyle='#1E2328'; ctx.lineWidth=1.5; ctx.stroke(); }
+  if(selected&&selected._x!=null&&visible(selected)){ ctx.beginPath(); ctx.arc(selected._x,selected._y,selected._r+4,0,Math.PI*2); ctx.strokeStyle='#1E2328'; ctx.lineWidth=2; ctx.stroke(); }
+  drawLabels();
+}
+const nm=d=>(d._p&&d._p.n)||d.n;
+function drawLabels(){
+  const z=view.s/baseS, thr=230000/Math.pow(z,2.3), boxes=[];
+  const hit=(b,self)=>boxes.some(o=>o[4]!==self&&b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]);
+  for(const d of VIS) if(d._x!=null&&d._r>=5) boxes.push([d._x-d._r*.8,d._y-d._r*.8,d._x+d._r*.8,d._y+d._r*.8,d]);
+  ctx.textAlign='left'; ctx.textBaseline='middle';
+  let n=0;
+  for(const d of VIS){
+    if(d._x==null) continue;
+    const big=S.when==null&&(d.p||0)>=100000;
+    if(S.when!=null ? !(z>5) : ((d.p||0)<thr && !(z>12))) continue;
+    if(n>220) break;
+    ctx.font=(big?'500 13px':'400 11.5px')+' Heebo, sans-serif';
+    const w=ctx.measureText(nm(d)).width, h=big?14:12;
+    // place to the left of the dot (in RTL the text reads toward the dot)
+    let x=d._x-d._r-4-w, y=d._y;
+    let b=[x-2,y-h/2,x+w+2,y+h/2];
+    if(hit(b,d)){ x=d._x+d._r+4; b=[x-2,y-h/2,x+w+2,y+h/2]; if(hit(b,d)) continue; }
+    boxes.push(b); n++;
+    ctx.lineWidth=3; ctx.strokeStyle='rgba(251,250,247,.9)'; ctx.lineJoin='round';
+    ctx.strokeText(nm(d),x,y); ctx.fillStyle=big?'#1E2328':'#3B4249'; ctx.fillText(nm(d),x,y);
+  }
+}
+let raf=0; const redraw=()=>{ if(!raf) raf=requestAnimationFrame(()=>{raf=0;draw();}); };
+
+/* ---------- interaction: pan / zoom ---------- */
+function zoomAt(f,x,y){
+  const [lon,lat]=unpx(x,y);
+  view.s=Math.max(baseS*.85,Math.min(baseS*60,view.s*f));
+  view.cx=lon-(x-W/2)/(KX*view.s); view.cy=lat+(y-H/2)/view.s; redraw();
+}
+let anim=0;
+function zoomAnim(f){
+  cancelAnimationFrame(anim); const start=view.s, target=Math.max(baseS*.85,Math.min(baseS*60,start*f)), t0=performance.now();
+  const step=t=>{ const k=Math.min(1,(t-t0)/220), e=1-Math.pow(1-k,3); const s=start*Math.pow(target/start,e);
+    zoomAt(s/view.s,W/2,H/2+32); if(k<1) anim=requestAnimationFrame(step); };
+  anim=requestAnimationFrame(step);
+}
+cv.addEventListener('wheel',e=>{e.preventDefault(); zoomAt(Math.exp(-e.deltaY*(e.ctrlKey?.01:.0018)),e.offsetX,e.offsetY);},{passive:false});
+const ptrs=new Map(); let moved=0, pinch=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,[e.offsetX,e.offsetY]); moved=0;
+  if(ptrs.size===2){const [a,b]=[...ptrs.values()]; pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])};} cv.classList.add('drag'); closePops();});
+cv.addEventListener('pointermove',e=>{
+  if(!ptrs.has(e.pointerId)){ onHover(e.offsetX,e.offsetY); return; }
+  const prev=ptrs.get(e.pointerId); ptrs.set(e.pointerId,[e.offsetX,e.offsetY]);
+  if(ptrs.size===2&&pinch){ const [a,b]=[...ptrs.values()]; const d=Math.hypot(a[0]-b[0],a[1]-b[1]);
+    zoomAt(d/pinch.d,(a[0]+b[0])/2,(a[1]+b[1])/2); pinch.d=d; moved+=10; return; }
+  const dx=e.offsetX-prev[0], dy=e.offsetY-prev[1]; moved+=Math.abs(dx)+Math.abs(dy);
+  view.cx-=dx/(KX*view.s); view.cy+=dy/view.s; tip.style.display='none'; redraw();
+});
+const up=e=>{ ptrs.delete(e.pointerId); if(ptrs.size<2) pinch=null; if(!ptrs.size) cv.classList.remove('drag');
+  if(e.type==='pointerup'&&moved<5){ const d=pick(e.offsetX,e.offsetY); select(d); } };
+cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
+cv.addEventListener('pointerleave',()=>{hover=null; tip.style.display='none'; redraw();});
+cv.addEventListener('dblclick',e=>{ const f=2; const [x,y]=[e.offsetX,e.offsetY]; cancelAnimationFrame(anim);
+  const start=view.s,t0=performance.now(); const step=t=>{const k=Math.min(1,(t-t0)/250),e2=1-Math.pow(1-k,3); zoomAt(start*Math.pow(f,e2)/view.s,x,y); if(k<1) anim=requestAnimationFrame(step);}; anim=requestAnimationFrame(step);});
+document.getElementById('zin').onclick=()=>zoomAnim(2);
+document.getElementById('zout').onclick=()=>zoomAnim(.5);
+
+/* ---------- hover / select ---------- */
+const tip=document.getElementById('tip'); let hover=null, selected=null;
+function pick(x,y){
+  let best=null,bd=1e9;
+  for(const d of VIS){ if(d._x==null) continue; const dd=Math.hypot(d._x-x,d._y-y); if(dd<Math.max(d._r,3)+3 && dd-d._r<bd){bd=dd-d._r;best=d;} }
+  return best;
+}
+function onHover(x,y){
+  const d=pick(x,y);
+  if(d!==hover){ hover=d; redraw(); }
+  cv.style.cursor=d?'pointer':'';
+  if(!d){ tip.style.display='none'; return; }
+  const bits=d.gone?[d.ts.join(' · '),'לא קיים · '+(d.per[0].a<=YMIN?'לפני 1870':d.per[0].a)+'–'+d.per[d.per.length-1].b]:[d.ts.join(' · '), d.p?fmt(d.p)+' תושבים':null, d.y?'נוסד '+d.y+(d.ys?'*':''):(d.yr===YMIN?'נוסד לפני 1870':null)].filter(Boolean);
+  if(d._p){ bits.length=0; bits.push(d._p.t, d._p.a+(d._p.b?'–'+d._p.b:'')); }
+  tip.innerHTML=`<b>${nm(d)}</b><br><span>${bits.join(' · ')}</span>`;
+  tip.style.display='block';
+  const tw=tip.offsetWidth; let left=d._x-tw/2; left=Math.max(8,Math.min(W-tw-8,left));
+  tip.style.left=left+'px'; tip.style.transform='translateY(-100%)'; tip.style.top=(d._y-d._r-8)+'px';
+}
+const card=document.getElementById('card');
+card.querySelector('.x').onclick=()=>select(null);
+function select(d){
+  selected=d; redraw();
+  if(!d){ card.style.display='none'; return; }
+  const rows=d.area?[['סוג יישוב',d.ts.join(', ')],['מצב',d.gone?'לא קיים':'הוקם מחדש'],['אזור',d.area],['קבוצת אוכלוסייה',d.g],['אוכלוסייה בעת הפינוי',d.pe?fmt(d.pe):null],['ויקיפדיה',`<a href="https://he.wikipedia.org/wiki/${encodeURIComponent(d.wiki.replace(/ /g,'_'))}" target="_blank" rel="noopener" style="color:inherit">${d.wiki}</a>`]]:[['סוג יישוב',d.ts.join(', ')],['קבוצת אוכלוסייה',d.g],['אוכלוסייה '+YEAR,fmt(d.p)],
+    ['שנת ייסוד',d.y?(d.ys?d.y+'* (היו הפסקות — ראו תקופות)':d.per?d.y+' (תקופה נוכחית)':d.y):(d.yn||'—')],['מחוז',d.d],['נפה',d.f],
+    ['מעמד',d.m],[d.m==='חלק ממועצה אזורית'?'מועצה אזורית':'רשות',d.k],['תנועה',d.o],["גובה ממוצע",d.h!=null?d.h+' מ\'':null],['סמל יישוב',d.id]]
+    .filter(r=>r[1]!=null&&r[1]!=='');
+  const hist=d.per?`<h4 style="margin:14px 0 6px;font-size:12px;font-weight:500;color:#5B636B">תקופות</h4>`+d.per.map(p=>`<div style="padding:3px 0"><span style="font-variant-numeric:tabular-nums">${p.b?`\u2066${p.a<=YMIN?'לפני 1870':p.a}–${p.b}\u2069`:`מ־${p.a<=YMIN?'לפני 1870':p.a} ועד היום`}</span> · ${p.n?p.n+' · ':''}${p.t}${p.note?`<div style="color:#868E96;font-size:12px">${p.note}</div>`:''}</div>`).join(''):'';
+  card.querySelector('.body').innerHTML=`<h2>${d.n}</h2><div class="en">${d.en||(d.area?'יישוב שאינו קיים':'')}</div><dl>${rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</dl>${hist}`;
+  card.style.display='block';
+}
+
+/* ---------- filter UI ---------- */
+const pops=[...document.querySelectorAll('.pop')];
+function closePops(){ pops.forEach(p=>p.classList.remove('show')); }
+document.querySelectorAll('[data-pop]').forEach(btn=>{
+  btn.addEventListener('click',e=>{
+    e.stopPropagation(); const p=document.getElementById(btn.dataset.pop), was=p.classList.contains('show'); closePops();
+    if(was) return;
+    const r=btn.getBoundingClientRect(); p.classList.add('show');
+    let left=r.right-p.offsetWidth; left=Math.max(8,Math.min(innerWidth-p.offsetWidth-8,left));
+    p.style.left=left+'px'; p.style.top=(r.bottom+8)+'px';
+  });
+});
+pops.forEach(p=>p.addEventListener('click',e=>e.stopPropagation()));
+document.addEventListener('click',closePops);
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closePops(); select(null);} });
+
+function countBy(key){ const m={}; ROWS.forEach(d=>(key==='t'?d.ts:[d[key]]).forEach(v=>m[v]=(m[v]||0)+1)); return m; }
+function buildChecks(id,key){
+  const p=document.getElementById(id), box=p.querySelector('.opts'), cnt=countBy(key);
+  box.innerHTML=CATS[key].order.filter(k=>cnt[k]).map(k=>`<label><input type="checkbox" value="${k}" checked><span class="sw" style="background:${CATS[key].color[k]}"></span>${k}<span class="n">${fmt(cnt[k])}</span></label>`).join('');
+  box.addEventListener('change',e=>{ e.target.checked?S[key].add(e.target.value):S[key].delete(e.target.value); update(); });
+  p.querySelectorAll('[data-all],[data-none]').forEach(b=>b.onclick=()=>{
+    const all=b.hasAttribute('data-all'); box.querySelectorAll('input').forEach(i=>{i.checked=all; all?S[key].add(i.value):S[key].delete(i.value);}); update(); });
+}
+buildChecks('p-group','g'); buildChecks('p-type','t');
+
+const COLORS=[['none','אחיד'],['t','סוג יישוב'],['g','קבוצת אוכלוסייה'],['y','שנת ייסוד']];
+document.querySelector('#p-color .opts').innerHTML=COLORS.map(([k,l])=>`<label><input type="radio" name="col" value="${k}" ${k==='none'?'checked':''}> ${l}</label>`).join('');
+document.querySelector('#p-color').addEventListener('change',e=>{ S.color=e.target.value; update(); });
+
+document.getElementById('c-gone').onclick=e=>{ e.stopPropagation(); S.gone=!S.gone; update(); };
+document.getElementById('c-size').onclick=e=>{ e.stopPropagation(); S.size=!S.size; update(); };
+
+const y0=document.getElementById('y0'), y1=document.getElementById('y1');
+[y0,y1].forEach(i=>{i.min=YMIN;i.max=YMAX;i.step=1;}); y0.value=YMIN; y1.value=YMAX;
+document.getElementById('y-unk-n').textContent=fmt(ROWS.filter(d=>d.yr==null).length);
+function yearInput(){ let a=+y0.value,b=+y1.value; if(a>b){ if(this===y0) a=b; else b=a; y0.value=a; y1.value=b; } S.y0=a; S.y1=b; update(); }
+y0.oninput=yearInput; y1.oninput=yearInput;
+document.getElementById('y-unk').onchange=e=>{ S.yUnk=e.target.checked; update(); };
+
+/* time machine */
+const big=document.getElementById('bigyear'), playBtn=document.getElementById('play');
+const wY=document.getElementById('w-year'), aFrom=document.getElementById('a-from'), aTo=document.getElementById('a-to');
+const TODAY=Math.max(YMAX,new Date().getFullYear()); wY.min=YMIN; wY.max=TODAY; wY.step=1; wY.value=TODAY;
+aFrom.min=aTo.min=YMIN; aFrom.max=aTo.max=YMAX; aFrom.value=1900; aTo.value=1948;
+const QUICK=[[1900,'1900'],[1920,'1920'],[1948,'1948'],[1967,'1967'],[2005,'2005'],[TODAY,String(TODAY)]];
+document.querySelector('#p-when .quick').innerHTML=QUICK.map(([v,l])=>`<button data-y="${v}">${l}</button>`).join('');
+document.querySelectorAll('#p-when .quick button').forEach(b=>b.onclick=()=>{ stopPlay(true); setWhen(+b.dataset.y); });
+function setWhen(v){ S.when = (v>=TODAY)?null:v; wY.value = S.when==null?TODAY:S.when; update(); }
+wY.oninput=()=>{ stopPlay(true); setWhen(+wY.value); };
+// typing a year: applies as soon as 4 digits are in; Enter / leaving the box clamps to the valid range
+const wL=document.getElementById('w-label');
+const applyTyped=(final)=>{ const v=parseInt(wL.value.replace(/\D/g,''),10);
+  if(isNaN(v)){ if(final) wL.value=S.when==null?TODAY:S.when; return; }
+  if(!final && String(v).length<4) return;
+  stopPlay(true); setWhen(Math.min(TODAY,Math.max(YMIN,v))); if(final) wL.value=S.when==null?TODAY:S.when; };
+wL.oninput=()=>{ wL.value=wL.value.replace(/\D/g,'').slice(0,4); applyTyped(false); };
+wL.onkeydown=e=>{ if(e.key==='Enter'){ applyTyped(true); wL.blur(); } if(e.key==='Escape'){ wL.value=S.when==null?TODAY:S.when; wL.blur(); } e.stopPropagation(); };
+wL.onblur=()=>applyTyped(true);
+wL.onfocus=()=>wL.select();
+let playT=0;
+playBtn.onclick=()=>{
+  if(S.playing){ stopPlay(true); return; }
+  let a=Math.max(YMIN,Math.min(YMAX,+aFrom.value||YMIN)), b=Math.max(YMIN,Math.min(YMAX,+aTo.value||YMAX)); if(a>b) [a,b]=[b,a];
+  S.playing=true; playBtn.textContent='■ עצור'; closePops();
+  let yr=a; const span=b-a, delay=Math.max(45,Math.min(220,9000/Math.max(1,span)));
+  const tick=()=>{ setWhen(yr); if(yr>=b){ stopPlay(false); return; } yr++; playT=setTimeout(tick, delay); };
+  tick();
+};
+function stopPlay(){ clearTimeout(playT); S.playing=false; playBtn.textContent='▶ הפעל'; }
+
+/* ---------- sync UI ---------- */
+function update(){
+  const chip=k=>document.querySelector(`[data-pop="p-${k}"]`);
+  chip('group').classList.toggle('on',S.g.size<CATS.g.order.length);
+  chip('type').classList.toggle('on',S.t.size<CATS.t.order.length);
+  const yOn=S.y0>YMIN||S.y1<YMAX||!S.yUnk;
+  chip('year').classList.toggle('on',yOn);
+  chip('year').firstChild.textContent=(S.y0>YMIN||S.y1<YMAX)?(S.y0<=YMIN?`שנת ייסוד: עד ${S.y1} `:`שנת ייסוד: \u2066${S.y0}–${S.y1}\u2069 `):'שנת ייסוד ';
+  chip('color').firstChild.textContent='צבע: '+COLORS.find(c=>c[0]===S.color)[1]+' ';
+  chip('color').classList.toggle('on',S.color!=='none');
+  document.getElementById('c-size').classList.toggle('on',S.size);
+  document.getElementById('c-gone').classList.toggle('on',S.gone);
+  document.getElementById('y-from').textContent=yl(S.y0); document.getElementById('y-to').textContent=S.y1;
+  const f=document.querySelector('.dual .fill'), span=YMAX-YMIN;
+  f.style.right=((S.y0-YMIN)/span*100)+'%'; f.style.left=((YMAX-S.y1)/span*100)+'%';
+  const cw=document.getElementById('c-when'); cw.firstChild.textContent='מפה בשנה: '+(S.when==null?TODAY:yl(S.when))+' '; cw.classList.toggle('on',S.when!=null);
+  if(document.activeElement!==wL) wL.value=S.when==null?TODAY:S.when;
+  document.querySelectorAll('#p-when .quick button').forEach(b=>b.classList.toggle('on',(+b.dataset.y>=TODAY&&S.when==null)||+b.dataset.y===S.when));
+  big.style.display=S.when==null?'none':'block'; big.textContent=S.when==null?'':yl(S.when);
+  document.getElementById('c-gone').style.display=S.when==null?'':'none';
+  document.getElementById('c-size').style.display=S.when==null?'':'none';
+  const n=ROWS.filter(visible).length;
+  document.getElementById('count').innerHTML=S.when==null?`מוצגים <b>${fmt(n)}</b> מתוך ${fmt(ROWS.length)} יישובים`:`<b>${fmt(n)}</b> יישובים ב־${yl(S.when)}`;
+  document.getElementById('reset').style.display=(yOn||S.g.size<CATS.g.order.length||S.t.size<CATS.t.order.length||S.color!=='none'||!S.size||!S.gone||S.when!=null)?'inline':'none';
+  legend(); redraw();
+}
+document.getElementById('reset').onclick=e=>{ e.stopPropagation();
+  ['g','t'].forEach(k=>{S[k]=new Set(CATS[k].order);}); document.querySelectorAll('.pop .opts input[type=checkbox]').forEach(i=>i.checked=true);
+  S.y0=YMIN;S.y1=YMAX;y0.value=YMIN;y1.value=YMAX;S.yUnk=true;document.getElementById('y-unk').checked=true;
+  S.color='none'; document.querySelector('input[name=col][value=none]').checked=true; S.size=true; S.gone=true; stopPlay(); S.when=null; wY.value=TODAY; update(); };
+
+function legend(){
+  const el=document.getElementById('legend');
+  if(S.color==='none'){ el.style.display='none'; return; }
+  if(S.color==='y'){
+    el.innerHTML='<h4>שנת ייסוד</h4>'+ERAS.map(e=>`<div class="row"><span class="sw" style="background:${e[2]}"></span>${e[1]}</div>`).join('')+'<div class="row"><span class="sw" style="background:#CED4DA"></span>ללא נתון</div>';
+  } else {
+    const c=CATS[S.color], cnt={}; ROWS.forEach(d=>cnt[d[S.color]]=1);
+    el.innerHTML=`<h4>${c.label}</h4>`+c.order.filter(k=>cnt[k]).map(k=>`<div class="row"><span class="sw" style="background:${c.color[k]}"></span>${k}</div>`).join('');
+  }
+  el.style.display='block';
+}
+
+/* ---------- start ---------- */
+addEventListener('resize',()=>{ const k=view.s/baseS; resize(); const c=[view.cx,view.cy]; fit(); view.s=baseS*k; [view.cx,view.cy]=c; redraw(); });
+resize(); fit(); update();
+if(document.fonts) document.fonts.ready.then(redraw);
+</script>
+</body>
+</html>
