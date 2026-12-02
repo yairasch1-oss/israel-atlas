@@ -157,7 +157,7 @@ function visible(d){
     if(d.per){ const p=periodAt(d,S.when); if(!p) return false; d._p=p;
       if(!p.t.split(/\s*,\s*/).some(t=>S.t.has(t))) return false; }
     else { if(d.yr==null||d.yr>S.when) return false; if(!d.ts.some(t=>S.t.has(t))) return false; }
-    const fy=d._p?d._p.a:d.yr; return fy>=S.y0 && fy<=S.y1;
+    const fy=Math.max(YMIN,d._p?d._p.a:d.yr); return fy>=S.y0 && fy<=S.y1;   // periods from 1800 = 'before 1870'
   }
   if(d.gone&&!S.gone) return false;
   if(!d.ts.some(t=>S.t.has(t))) return false;
