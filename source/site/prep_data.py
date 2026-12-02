@@ -85,8 +85,8 @@ print('sub-groups:',collections.Counter((o.get('g'),o.get('sg')) for o in out if
 # מושבה (+מושבת ברון / מושבת יק"א), יישוב מוסדי, היאחזות נח"ל.  Removed: מאחז, ללא אוכלוסייה רשומה, אוחד ליישוב אחר
 # (a merged period gets x=1 and keeps the types of the period before it).
 SEC=['קיבוץ','קיבוץ דתי','קיבוץ תק"מ','קיבוץ שומר צעיר','מושב','מושב דתי','מושב שיתופי','התנחלות','שבט בדואי',
-     'מושבה','מושבת ברון','מושבת יק"א','יישוב מוסדי','היאחזות נח"ל']
-OLD2SEC={'קיבוץ':['קיבוץ'],'מושב':['מושב'],'מושב שיתופי':['מושב','מושב שיתופי'],'התנחלות':['התנחלות'],'מאחז':['התנחלות'],
+     'מושבה','מושבת ברון','מושבת יק"א','יישוב מוסדי','היאחזות נח"ל','מעברה']
+OLD2SEC={'מעברה':['מעברה'],'קיבוץ':['קיבוץ'],'מושב':['מושב'],'מושב שיתופי':['מושב','מושב שיתופי'],'התנחלות':['התנחלות'],'מאחז':['התנחלות'],
          'שבט בדואי':['שבט בדואי'],'מושבה':['מושבה'],'מושבת ברון':['מושבה','מושבת ברון'],'מושבת יק"א':['מושבה','מושבת יק"א'],
          'יישוב מוסדי':['יישוב מוסדי'],'היאחזות נח"ל':['היאחזות נח"ל']}
 NOPOP={'גבעת שמש':['יישוב מוסדי'],'עין כרם-בי"ס חקלאי':['יישוב מוסדי'],'צופייה':['יישוב מוסדי'],'שלווה במדבר':['יישוב מוסדי']}  # Wikipedia
@@ -94,6 +94,7 @@ nk=lambda t:re.sub(r'\s*\((קיבוץ|יישוב)\)','',t).replace('-',' ').repl
 ARTZI={nk(x) for x in open('/home/claude/build/artzi_wiki.txt',encoding='utf-8').read().strip().split('|')}
 REL_MOSHAV={'הפועל המזרחי','פועלי אגודת ישראל','הקיבוץ הדתי'}; REL_KIB={'הקיבוץ הדתי','פועלי אגודת ישראל'}
 DOUBT=[]; artzi_hit=set()
+BOTH_PRIM={'נווה שלום':'כפר'}   # Jewish-Arab village: both (user)
 def classify(tok,o,today=False):
     tok=[t.strip() for t in tok.split(',') if t.strip()]
     if today and o.get('m')=='עירייה': prim='עיר'
@@ -115,6 +116,7 @@ def classify(tok,o,today=False):
         sec=[t for t in sec if not t.startswith('מושב ') and t!='מושב']
         if today: DOUBT.append((o['n'],'הלמ"ס: מושב; ויקיפדיה/היסטוריה: מושבה → מושבה'))
     sec=sorted(set(sec),key=SEC.index)
+    if o['n'] in BOTH_PRIM: prim=prim+', '+BOTH_PRIM[o['n']]
     return ', '.join([prim]+sec)
 for o in out:
     o['t0']=o.get('t')
@@ -123,7 +125,6 @@ for o in out:
         for p in o['per']:
             if p['t'].startswith('אוחד ליישוב אחר'): p['x']=1; p['t']=prev or classify('',o)
             else:
-                if 'מעברה' in p['t']: DOUBT.append((o['n'],'מעברה %s–%s → יישוב'%(p['a'],p['b'])))
                 p['t']=classify(p['t'],o); prev=p['t']
         # a moshava stays a moshava after becoming a local council (not after becoming a city)
         mos=[s for s in SEC[9:12] if any(s in q['t'] for q in o['per'])]
@@ -144,7 +145,7 @@ for o in out:
                 tt=[t for t in o['t'].split(', ') if t not in ('מושב','מושב דתי','מושב שיתופי')]
                 if len(tt)<len(o['t'].split(', ')): DOUBT.append((o['n'],'הלמ"ס: מושב; בהיסטוריה: מושבה → מושבה'))
                 o['t']=', '.join(tt+[s for s in SEC[9:12] if s in last])
-    if o.get('g')=='מעורב' and not o['t'].startswith(('עיר','מועצה')): DOUBT.append((o['n'],'קבוצה מעורבת → '+o['t']))
+    if o.get('g')=='מעורב' and not o['t'].startswith(('עיר','מועצה')) and o['n'] not in BOTH_PRIM: DOUBT.append((o['n'],'קבוצה מעורבת → '+o['t']))
     if (o['t0'] or '').startswith('ללא אוכלוסייה') and o['n'] not in NOPOP and 'התנחלות' not in o['t']: DOUBT.append((o['n'],'ללא אוכלוסייה רשומה → '+o['t']))
     del o['t0']
 print('artzi not matched:',sorted(ARTZI-artzi_hit))

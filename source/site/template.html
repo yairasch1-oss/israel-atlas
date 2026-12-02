@@ -144,8 +144,8 @@ const fmt=n=>n==null?'—':n.toLocaleString('he-IL');
 /* ---------- categories ---------- */
 const UNK='לא ידוע';
 const CATS={
-  t:{label:'גודל ומעמד',order:['עיר','מועצה מקומית','יישוב','כפר','קיבוץ','קיבוץ דתי','קיבוץ תק"מ','קיבוץ שומר צעיר','מושב','מושב דתי','מושב שיתופי','התנחלות','שבט בדואי','מושבה','מושבת ברון','מושבת יק"א','יישוב מוסדי','היאחזות נח"ל'],
-     color:{'עיר':'#1E2328','מועצה מקומית':'#6B7280','יישוב':'#1C7ED6','כפר':'#B08900','קיבוץ':'#D9480F','קיבוץ דתי':'#7F2704','קיבוץ תק"מ':'#F76707','קיבוץ שומר צעיר':'#FFA94D','מושב':'#2F9E44','מושב דתי':'#1B5E20','מושב שיתופי':'#94D82D','התנחלות':'#C92A2A','שבט בדואי':'#D6336C','מושבה':'#8F5B34','מושבת ברון':'#5C3A21','מושבת יק"א':'#C08A4A','יישוב מוסדי':'#7048E8','היאחזות נח"ל':'#0B7285'}},
+  t:{label:'גודל ומעמד',order:['עיר','מועצה מקומית','יישוב','כפר','קיבוץ','קיבוץ דתי','קיבוץ תק"מ','קיבוץ שומר צעיר','מושב','מושב דתי','מושב שיתופי','התנחלות','שבט בדואי','מושבה','מושבת ברון','מושבת יק"א','יישוב מוסדי','היאחזות נח"ל','מעברה'],
+     color:{'עיר':'#1E2328','מועצה מקומית':'#6B7280','יישוב':'#1C7ED6','כפר':'#B08900','קיבוץ':'#D9480F','קיבוץ דתי':'#7F2704','קיבוץ תק"מ':'#F76707','קיבוץ שומר צעיר':'#FFA94D','מושב':'#2F9E44','מושב דתי':'#1B5E20','מושב שיתופי':'#94D82D','התנחלות':'#C92A2A','שבט בדואי':'#D6336C','מושבה':'#8F5B34','מושבת ברון':'#5C3A21','מושבת יק"א':'#C08A4A','יישוב מוסדי':'#7048E8','היאחזות נח"ל':'#0B7285','מעברה':'#E8A33D'}},
   sg:{label:'תת קבוצה',order:['חילוני','דתי','חרדי','סוני','שיעי','בדואי','נוצרי',"צ'רקסי",'דרוזי','מעורב',UNK],
      color:{'חילוני':'#4DABF7','דתי':'#1864AB','חרדי':'#212529','סוני':'#2B8A3E','שיעי':'#82C91E','בדואי':'#E8590C','נוצרי':'#AE3EC9',"צ'רקסי":'#F59F00','דרוזי':'#C2255C','מעורב':'#868E96',[UNK]:'#CED4DA'}},
   g:{label:'קבוצת אוכלוסייה',order:['יהודי','לא יהודי','מעורב',UNK],
@@ -156,9 +156,9 @@ const TSUB={'קיבוץ':['קיבוץ דתי','קיבוץ תק"מ','קיבוץ �
 const SECS=CATS.t.order.slice(4), TPAR={}; Object.entries(TSUB).forEach(([p,l])=>l.forEach(x=>TPAR[x]=p));
 CATS.cat={label:'קטגוריה',order:SECS,color:CATS.t.color};
 // secondary categories that decide the filter: the most specific ones (a kibbutz with a sub-category is matched by its sub-category)
-const leaves=ts=>{ const sec=ts.slice(1); return sec.filter(t=>!(TSUB[t]&&TSUB[t].some(x=>sec.includes(x)))); };
+const leaves=ts=>{ const sec=ts.filter(t=>!PRIM.includes(t)); return sec.filter(t=>!(TSUB[t]&&TSUB[t].some(x=>sec.includes(x)))); };
 const dispT=(ts,x)=>ts.filter(t=>!(TSUB[t]&&TSUB[t].some(y=>ts.includes(y)))).join(' · ')+(x?' · אוחד ליישוב אחר':'');
-const typeOk=ts=>{ if(!S.t.has(ts[0])) return false; const l=leaves(ts); return !l.length||l.some(t=>S.t.has(t)); };
+const typeOk=ts=>{ if(!ts.some(t=>PRIM.includes(t)&&S.t.has(t))) return false; const l=leaves(ts); return !l.length||l.some(t=>S.t.has(t)); };
 const SUBS={'יהודי':['חילוני','דתי','חרדי','מעורב',UNK],'לא יהודי':['סוני','שיעי','בדואי','נוצרי',"צ'רקסי",'דרוזי','מעורב',UNK]};
 const skey=d=>d.g+'|'+(d.sg||UNK);
 ROWS.forEach(d=>{ if(!d.g) d.g=UNK; if(SUBS[d.g]&&!d.sg) d.sg=UNK; d.ts=(d.t||'').split(/\s*,\s*/).filter(Boolean); d.t=d.ts[0]||''; d.n=d.n.replace(/\s+-\s*/g,'-'); });
