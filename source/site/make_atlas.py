@@ -69,25 +69,16 @@ rep('#zoom button+button{border-top:1px solid var(--line)}','''#zoom button+butt
 #p-layers .seg input{display:none}
 #p-layers .seg label:has(input:checked){background:var(--ink);color:#fff}
 #p-layers .seg label+label{border-inline-start:1px solid var(--ink)}
-#h-desc{font-size:12px;color:#868E96;line-height:1.45;margin:2px 0 8px}
-#h-op{width:100%;accent-color:#1E2328;direction:rtl}''')
+''')
 rep('<div id="tip"></div>','''<button id="c-layers" data-pop="p-layers" aria-label="שכבות מפה" title="שכבות מפה"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M9 2.5 16 6.2 9 9.9 2 6.2Z"/><path d="M2 9.2 9 12.9 16 9.2"/><path d="M2 12.2 9 15.9 16 12.2"/></svg></button>
-<div class="pop" id="p-layers" style="width:270px">
+<div class="pop" id="p-layers" style="width:220px">
   <h4>רקע</h4>
-  <div class="seg"><label><input type="radio" name="base" value="map" checked>מפה</label><label><input type="radio" name="base" value="relief">תבליט</label><label><input type="radio" name="base" value="sat">לוויין</label></div>
-  <div style="border-top:1px solid #eee;margin-top:10px;padding-top:10px">
-    <h4>מפה היסטורית</h4>
-    <label><input type="checkbox" id="h-on" checked> הצג את מפת התקופה כשבוחרים שנה</label>
-    <div id="h-desc"></div>
-    <div id="h-opwrap"><div style="display:flex;justify-content:space-between;font-size:12px;color:#5B636B"><span>שקיפות</span><span id="h-opv">65%</span></div><input type="range" id="h-op" min="15" max="100" step="5" value="65"></div>
-  </div>
+  <div class="seg"><label><input type="radio" name="base" value="map" checked>מפה</label><label><input type="radio" name="base" value="relief">תבליט</label></div>
 </div>
 <div id="tip"></div>''')
 rep("  legend(); redraw();\n}","  legend(); syncLayers(); redraw();\n}")
 rep('/* ---------- start ---------- */','''/* ---------- layer switcher ---------- */
 document.querySelectorAll('#p-layers input[name=base]').forEach(i=>i.onchange=()=>{ LY.base=i.value; syncLayers(); });
-document.getElementById('h-on').onchange=e=>{ LY.hist=e.target.checked; syncLayers(); };
-document.getElementById('h-op').oninput=e=>{ LY.op=+e.target.value/100; document.getElementById('h-opv').textContent=e.target.value+'%'; syncLayers(); };
 
 /* ---------- start ---------- */''')
 
@@ -98,29 +89,11 @@ rep("addEventListener('resize',()=>{ const k=view.s/baseS; resize(); const c=[vi
 # ---------- basemap style + our own overlays (Green Line, Golan, faded neighbours at country scale) ----------
 STYLE=r'''
 const LAND='#FBFAF7', WATER='#DCE4E8', ROAD='#E7E4DD', ROAD2='#EFEDE7';
-/* historical map sheets: Palestine Open Maps tiles (all sheets public domain), chosen by the year on view */
-const POM='https://palopenmaps.org/tiles/';
-const HIST={
-  'h-pef':  {tiles:POM+'pal63k-1880/{z}/{x}/{y}@2x.jpg', maxzoom:15, label:'מפת הסקר של הקרן לחקירת ארץ ישראל (PEF), 1871–1877', credit:'Palestine Exploration Fund 1871–77'},
-  'h-1940': {tiles:POM+'pal-1940s/{z}/{x}/{y}.jpg', maxzoom:18, label:'מפות מחלקת המדידות של המנדט, 1929–1948', credit:'Survey of Palestine 1929–48'},
-  'h-1951': {tiles:POM+'isr250k-1951/{z}/{x}/{y}@2x.jpg', maxzoom:14, label:'מפת מחלקת המדידות של ישראל 1:250,000, 1951', credit:'Survey of Israel 1951'},
-  'h-1950s':{tiles:POM+'pal100k-1950s/{z}/{x}/{y}.jpg', maxzoom:15, minzoom:10.5, label:'ובזום קרוב: מפות 1:100,000 עם עדכונים עד 1958', credit:'Survey of Palestine/Israel 1:100,000 1942–58'},
-  'h-air':  {tiles:'https://cdn.jsdelivr.net/gh/bothness/pom-tiles@2d154a81c81c2647f74dd4ceee4b1bee66119e79/aerial1940s/{z}/{x}/{y}.png', maxzoom:16, label:'תצלומי אוויר של חיל האוויר הבריטי, 1944–1948', credit:'RAF aerial photographs 1944–48, georeferenced by Shaul Holtzman'}
-};
-function histFor(y,base){                 // which historical layers fit the year on view
-  if(y==null||y>=1967) return [];
-  if(base==='sat' && y>=1940 && y<=1948) return ['h-air'];
-  if(y<1900) return ['h-pef'];
-  if(y<=1948) return ['h-1940'];
-  return ['h-1951','h-1950s'];
-}
 const BASESTYLE={version:8,
  sources:{omt:{type:'vector',url:'https://tiles.openfreemap.org/planet'},
-   dem:{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,maxzoom:13},
-   sat:{type:'raster',tiles:['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg'],tileSize:256,maxzoom:15}},
+   dem:{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,maxzoom:13}},
  layers:[
   {id:'bg',type:'background',paint:{'background-color':LAND}},
-  {id:'sat',type:'raster',source:'sat',layout:{visibility:'none'},paint:{'raster-saturation':-.15,'raster-contrast':-.05}},
   {id:'sand',type:'fill',source:'omt','source-layer':'landcover',filter:['==',['get','class'],'sand'],paint:{'fill-color':'#F3EFE4'}},
   {id:'wood',type:'fill',source:'omt','source-layer':'landcover',filter:['match',['get','class'],['wood','forest'],true,false],paint:{'fill-color':'#EDF0E6','fill-opacity':.8}},
   {id:'grass',type:'fill',source:'omt','source-layer':'landcover',filter:['match',['get','class'],['grass','farmland'],true,false],minzoom:9,paint:{'fill-color':'#F3F4EC','fill-opacity':.6}},
@@ -159,53 +132,43 @@ function borderFilters(y){
   return {solid:['any',solid,['all',B_BASE,['any',false,...extra]]], dash:['all',B_BASE,['any',false,...dash]]};
 }
 
-const LY={base:'map', hist:true, op:.65};
+/* who held what: areas not under Israeli control in the year on view are faded like the neighbours */
+function fadedZones(y){
+  const z=[];
+  if(y==null||y<1967||y>=1982) z.push('sinai');                 // Sinai: under Israel 1967–1982
+  if(y==null||(y>=1948&&y<1967)||y>=2005) z.push('gaza');       // Gaza: Egypt 1948–67, Israel 1967–2005
+  if(y!=null&&y>=1948&&y<1967) z.push('wb');                    // Judea & Samaria: Jordan 1948–67 (Mandate before)
+  if(y!=null&&y<1967) z.push('golan');                          // Golan: Syria until 1967
+  return z;
+}
+const LY={base:'map'};
 let READY=false, LASTKEY='';
+const FADE={'fill-color':'#F1F0EB','fill-opacity':['interpolate',['linear'],['zoom'],6,.75,8.8,0]};
 function addOverlays(){
-  const poly=rings=>({type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:rings}});
-  map.addSource('nb',{type:'geojson',data:{type:'FeatureCollection',features:GEO.neighbors.map(poly)}});
-  map.addLayer({id:'nb-fade',type:'fill',source:'nb',maxzoom:9,paint:{'fill-color':'#F1F0EB','fill-opacity':['interpolate',['linear'],['zoom'],6,.75,8.8,0]}},'water');
-  Object.entries(HIST).forEach(([id,h])=>{
-    map.addSource(id,{type:'raster',tiles:[h.tiles],tileSize:256,maxzoom:h.maxzoom});
-    map.addLayer({id,type:'raster',source:id,minzoom:h.minzoom||0,layout:{visibility:'none'},paint:{'raster-opacity':LY.op,'raster-fade-duration':150}});
-  });
-  // ...and over the neighbours: keep the old sheets inside the country at country scale
-  map.addLayer({id:'nb-top',type:'fill',source:'nb',maxzoom:11,layout:{visibility:'none'},paint:{'fill-color':LAND,'fill-opacity':['interpolate',['linear'],['zoom'],6,.92,9.5,.85,10.8,0]}});
-  // the map sheets have grey collars over the sea: paint today's sea back on top of them
-  map.addLayer({id:'sea-top',type:'fill',source:'omt','source-layer':'water',filter:['==',['get','class'],'ocean'],layout:{visibility:'none'},paint:{'fill-color':WATER}});
+  const poly=(rings,k)=>({type:'Feature',properties:{k:k||''},geometry:{type:'Polygon',coordinates:rings}});
+  map.addSource('nb',{type:'geojson',data:{type:'FeatureCollection',features:GEO.nb2.map(r=>poly(r))}});
+  map.addLayer({id:'nb-fade',type:'fill',source:'nb',maxzoom:9,paint:FADE},'water');
+  const zf=[]; Object.entries(GEO.zones).forEach(([k,ps])=>ps.forEach(r=>zf.push(poly(r,k))));
+  map.addSource('zones',{type:'geojson',data:{type:'FeatureCollection',features:zf}});
+  map.addLayer({id:'zone-fade',type:'fill',source:'zones',maxzoom:9,filter:['in',['get','k'],['literal',[]]],paint:FADE},'water');
   map.addLayer({id:'border',type:'line',source:'omt','source-layer':'boundary',filter:B_BASE,
     paint:{'line-color':'#B9BFC3','line-width':['interpolate',['linear'],['zoom'],6,.7,12,1.4]}});
   map.addLayer({id:'border-dash',type:'line',source:'omt','source-layer':'boundary',filter:['==',['get','admin_level'],-1],
     paint:{'line-color':'#A9B0B5','line-width':['interpolate',['linear'],['zoom'],6,.8,12,1.3],'line-dasharray':[3,3]}});
   READY=true; LASTKEY=''; syncLayers();
 }
-const CREDIT_EL=document.getElementById('credit'), CREDIT0=CREDIT_EL.innerHTML;
 const vis=(id,on)=>{ if(map.getLayer(id)) map.setLayoutProperty(id,'visibility',on?'visible':'none'); };
 function syncLayers(){
   if(!READY) return;
-  const y=S.when, b=LY.base, hs=LY.hist?histFor(y,b):[];
-  const key=[y,b,hs.join(','),LY.op].join('|'); if(key===LASTKEY) return; LASTKEY=key;
+  const y=S.when, b=LY.base, key=[y,b].join('|'); if(key===LASTKEY) return; LASTKEY=key;
   const modern=y==null;                       // today's roads and built-up areas only on today's map
   ['sand','wood','grass','park'].forEach(id=>vis(id,b==='map'));
   ['built','building','rail','minor','major','motorway'].forEach(id=>vis(id,b==='map'&&modern));
-  vis('sat',b==='sat'); vis('hillshade',b!=='sat'); vis('water',b!=='sat'); vis('river',b!=='sat'); vis('nb-fade',b!=='sat');
   map.setPaintProperty('hillshade','hillshade-exaggeration',b==='relief'
     ?['interpolate',['linear'],['zoom'],6,.7,10,.55,14,.35]:['interpolate',['linear'],['zoom'],6,.35,10,.25,14,.15]);
   const f=borderFilters(y); map.setFilter('border',f.solid); map.setFilter('border-dash',f.dash);
-  const lc=b==='sat'?'rgba(255,255,255,.8)':'#B9BFC3'; map.setPaintProperty('border','line-color',lc); map.setPaintProperty('border-dash','line-color',b==='sat'?'rgba(255,255,255,.8)':'#A9B0B5');
-  vis('nb-top',hs.length>0&&b!=='sat');
-  vis('sea-top',hs.length>0&&!hs.includes('h-air'));
-  Object.keys(HIST).forEach(id=>{ vis(id,hs.includes(id)); map.setPaintProperty(id,'raster-opacity',id==='h-air'?Math.min(1,LY.op+.25):LY.op); });
-  // panel text + credits
-  const desc=document.getElementById('h-desc');
-  if(desc) desc.textContent = y==null ? 'בחרו שנה (״מפה בשנה״) כדי לראות את המפה ההיסטורית של התקופה.'
-    : (histFor(y,b).length ? histFor(y,b).map(id=>HIST[id].label).join(' · ') : 'אין מפה היסטורית לשנה זו (יש עד 1966).');
-  document.getElementById('h-opwrap').style.opacity=hs.length?1:.4;
-  let cr=CREDIT0;
-  if(b==='sat') cr+=' · לוויין: <a href="https://s2maps.eu" target="_blank">Sentinel-2 cloudless 2020 by EOX</a> (Copernicus)';
-  if(hs.length) cr+=' · מפה היסטורית: '+hs.map(id=>HIST[id].credit).join(', ')+' via <a href="https://palopenmaps.org" target="_blank">Palestine Open Maps</a>';
-  CREDIT_EL.innerHTML=cr;
-  document.getElementById('c-layers').classList.toggle('on',b!=='map'||hs.length>0);
+  map.setFilter('zone-fade',['in',['get','k'],['literal',fadedZones(y)]]);
+  document.getElementById('c-layers').classList.toggle('on',b!=='map');
 }
 '''
 rep("/* ---------- projection & view (MapLibre) ---------- */",STYLE+"\n/* ---------- projection & view (MapLibre) ---------- */")
@@ -213,7 +176,8 @@ rep("/* ---------- projection & view (MapLibre) ---------- */",STYLE+"\n/* -----
 assert 'view.' not in T and 'baseS' not in T, [m.start() for m in re.finditer(r'view\.|baseS',T)][:5]
 open('/home/claude/site/atlas_template.html','w',encoding='utf-8').write(T)
 os.makedirs('/home/claude/israel-atlas',exist_ok=True)
-out=T.replace('/*GEO*/null',open('/home/claude/site/geo.json').read()).replace('/*DATA*/null',open('/home/claude/site/data.json').read())
+_g=json.load(open('/home/claude/site/geo.json'))
+out=T.replace('/*GEO*/null',json.dumps({k:_g[k] for k in ('nb2','zones')},separators=(',',':'))).replace('/*DATA*/null',open('/home/claude/site/data.json').read())
 open('/home/claude/israel-atlas/index.html','w',encoding='utf-8').write(out)
 # syntax check of the inline script
 s=out[out.rindex('<script>')+8:out.rindex('</script>')]
