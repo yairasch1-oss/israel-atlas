@@ -150,6 +150,7 @@ const S={gone:true, size:true, g:new Set(CATS.g.order), t:new Set(CATS.t.order),
   y0:YMIN, y1:YMAX, yUnk:true, color:'none', playing:false, when:null};
 
 const MG='אוחד ליישוב אחר';
+const HIDE_TODAY=new Set(['ירושלים הירדנית']);   // historical-only points: not shown on today's map
 const isMerged=d=>((d._p?d._p.t:d.t)||'').startsWith(MG);   // merged into another locality: stays on the map, faded
 function periodAt(d,Y){ return d.per.find(p=>p.a<=Y&&(p.b==null||Y<p.b)); }
 function visible(d){
@@ -161,6 +162,7 @@ function visible(d){
     else { if(d.yr==null||d.yr>S.when) return false; if(!d.ts.some(t=>S.t.has(t))) return false; }
     const fy=Math.max(YMIN,d._p?d._p.a:d.yr); return fy>=S.y0 && fy<=S.y1;   // periods from 1800 = 'before 1870'
   }
+  if(HIDE_TODAY.has(d.n)) return false;
   if(d.gone&&!S.gone&&!isMerged(d)) return false;
   if(!d.ts.some(t=>S.t.has(t))) return false;
   if(d.yr==null) return S.yUnk;

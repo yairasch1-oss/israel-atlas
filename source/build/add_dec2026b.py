@@ -1,7 +1,7 @@
 # User decisions, Dec 2026 (second round):
 #  - localities destroyed or abandoned in 1948 leave the map only in 1949 (period end 1948 → 1949), unless the
 #    locality goes on at once somewhere else (a period starting in 1948)
-#  - Jordanian Jerusalem 1948–1967 as its own point; after 1967 it is merged into ירושלים (faded, like יפו)
+#  - Jordanian Jerusalem 1948–1967 as its own point; it disappears entirely in 1967
 # Safe to re-run.
 import csv
 B='/home/claude/build/'
@@ -18,7 +18,7 @@ J='ירושלים הירדנית'
 R=[r for r in R if r['שם יישוב']!=J]
 src='ויקיפדיה: ירושלים תחת שלטון ירדני; לפי המשתמש'
 R+=[dict(zip(PH,[J,'',  '1948','1967','עיר','','','מזרח העיר והעיר העתיקה בשליטת ירדן',src])),
-    dict(zip(PH,[J,'',  '1967','',    'אוחד ליישוב אחר','','','אוחד לירושלים אחרי מלחמת ששת הימים',src]))]
+]   # ends in 1967 and leaves the map entirely (user); hidden from today's view too (HIDE_TODAY in template.html)
 with open(B+'periods.csv','w',encoding='utf-8',newline='') as f:
     w=csv.DictWriter(f,PH); w.writeheader(); w.writerows(R)
 G=list(csv.DictReader(open(B+'gone.csv',encoding='utf-8'))); GH=list(G[0].keys())
