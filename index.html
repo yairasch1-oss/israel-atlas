@@ -254,7 +254,7 @@ function draw(){
     ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2);
     const c=dotColor(d);
     if(d.gone&&!d._p){ ctx.strokeStyle=c; ctx.lineWidth=1.3; ctx.stroke(); continue; }
-    ctx.fillStyle=c; ctx.globalAlpha=r>6?(zf()>8?.38:.72):.95;   // at street scale big dots turn see-through ctx.fill(); ctx.globalAlpha=1;
+    ctx.fillStyle=c; ctx.globalAlpha=r>6?(zf()>8?.38:.72):.95; /* see-through at street scale */ ctx.fill(); ctx.globalAlpha=1;
     if(r>2.2){ ctx.strokeStyle='#FBFAF7'; ctx.lineWidth=strokeW; ctx.stroke(); }
   }
   if(hover&&hover._x!=null){ ctx.beginPath(); ctx.arc(hover._x,hover._y,hover._r+3,0,Math.PI*2); ctx.strokeStyle='#1E2328'; ctx.lineWidth=1.5; ctx.stroke(); }
