@@ -169,6 +169,8 @@ function addOverlays(){
     map.addSource(id,{type:'raster',tiles:[h.tiles],tileSize:256,maxzoom:h.maxzoom});
     map.addLayer({id,type:'raster',source:id,minzoom:h.minzoom||0,layout:{visibility:'none'},paint:{'raster-opacity':LY.op,'raster-fade-duration':150}});
   });
+  // ...and over the neighbours: keep the old sheets inside the country at country scale
+  map.addLayer({id:'nb-top',type:'fill',source:'nb',maxzoom:11,layout:{visibility:'none'},paint:{'fill-color':LAND,'fill-opacity':['interpolate',['linear'],['zoom'],6,.92,9.5,.85,10.8,0]}});
   // the map sheets have grey collars over the sea: paint today's sea back on top of them
   map.addLayer({id:'sea-top',type:'fill',source:'omt','source-layer':'water',filter:['==',['get','class'],'ocean'],layout:{visibility:'none'},paint:{'fill-color':WATER}});
   map.addLayer({id:'border',type:'line',source:'omt','source-layer':'boundary',filter:B_BASE,
@@ -191,6 +193,7 @@ function syncLayers(){
     ?['interpolate',['linear'],['zoom'],6,.7,10,.55,14,.35]:['interpolate',['linear'],['zoom'],6,.35,10,.25,14,.15]);
   const f=borderFilters(y); map.setFilter('border',f.solid); map.setFilter('border-dash',f.dash);
   const lc=b==='sat'?'rgba(255,255,255,.8)':'#B9BFC3'; map.setPaintProperty('border','line-color',lc); map.setPaintProperty('border-dash','line-color',b==='sat'?'rgba(255,255,255,.8)':'#A9B0B5');
+  vis('nb-top',hs.length>0&&b!=='sat');
   vis('sea-top',hs.length>0&&!hs.includes('h-air'));
   Object.keys(HIST).forEach(id=>{ vis(id,hs.includes(id)); map.setPaintProperty(id,'raster-opacity',id==='h-air'?Math.min(1,LY.op+.25):LY.op); });
   // panel text + credits
