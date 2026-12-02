@@ -79,5 +79,78 @@ for o in out:
 import collections
 print('sub-groups:',collections.Counter((o.get('g'),o.get('sg')) for o in out if not o.get('gone')))
 
+# ---------- type classification (user, Dec 2026) ----------
+# Primary (size / status): עיר / מועצה מקומית / יישוב (Jewish, not city or council) / כפר (non-Jewish, not city or council).
+# Secondary: קיבוץ (+קיבוץ דתי / קיבוץ תק"מ / קיבוץ שומר צעיר), מושב (+מושב דתי / מושב שיתופי), התנחלות, שבט בדואי,
+# מושבה (+מושבת ברון / מושבת יק"א), יישוב מוסדי, היאחזות נח"ל.  Removed: מאחז, ללא אוכלוסייה רשומה, אוחד ליישוב אחר
+# (a merged period gets x=1 and keeps the types of the period before it).
+SEC=['קיבוץ','קיבוץ דתי','קיבוץ תק"מ','קיבוץ שומר צעיר','מושב','מושב דתי','מושב שיתופי','התנחלות','שבט בדואי',
+     'מושבה','מושבת ברון','מושבת יק"א','יישוב מוסדי','היאחזות נח"ל']
+OLD2SEC={'קיבוץ':['קיבוץ'],'מושב':['מושב'],'מושב שיתופי':['מושב','מושב שיתופי'],'התנחלות':['התנחלות'],'מאחז':['התנחלות'],
+         'שבט בדואי':['שבט בדואי'],'מושבה':['מושבה'],'מושבת ברון':['מושבה','מושבת ברון'],'מושבת יק"א':['מושבה','מושבת יק"א'],
+         'יישוב מוסדי':['יישוב מוסדי'],'היאחזות נח"ל':['היאחזות נח"ל']}
+NOPOP={'גבעת שמש':['יישוב מוסדי'],'עין כרם-בי"ס חקלאי':['יישוב מוסדי'],'צופייה':['יישוב מוסדי'],'שלווה במדבר':['יישוב מוסדי']}  # Wikipedia
+nk=lambda t:re.sub(r'\s*\((קיבוץ|יישוב)\)','',t).replace('-',' ').replace('  ',' ').replace('יי','י').strip()
+ARTZI={nk(x) for x in open('/home/claude/build/artzi_wiki.txt',encoding='utf-8').read().strip().split('|')}
+REL_MOSHAV={'הפועל המזרחי','פועלי אגודת ישראל','הקיבוץ הדתי'}; REL_KIB={'הקיבוץ הדתי','פועלי אגודת ישראל'}
+DOUBT=[]; artzi_hit=set()
+def classify(tok,o,today=False):
+    tok=[t.strip() for t in tok.split(',') if t.strip()]
+    if today and o.get('m')=='עירייה': prim='עיר'
+    elif today and o.get('m')=='מועצה מקומית': prim='מועצה מקומית'
+    elif 'עיר' in tok: prim='עיר'
+    elif 'יישוב עירוני' in tok: prim='מועצה מקומית'
+    elif 'כפר' in tok or o.get('g')=='לא יהודי': prim='כפר'
+    else: prim='יישוב'
+    sec=[]
+    for t in tok: sec+=OLD2SEC.get(t,[])
+    if 'ללא אוכלוסייה רשומה' in tok: sec+=NOPOP.get(o['n'],[])
+    org=o.get('o') or ''
+    if 'קיבוץ' in sec:
+        if org in REL_KIB: sec.append('קיבוץ דתי')
+        elif nk(o['n']) in ARTZI: sec.append('קיבוץ שומר צעיר'); artzi_hit.add(nk(o['n']))
+        elif org=='התנועה הקיבוצית': sec.append('קיבוץ תק"מ')
+    if 'מושב' in sec and org in REL_MOSHAV: sec.append('מושב דתי')
+    if 'מושבה' in sec and 'מושב' in sec:
+        sec=[t for t in sec if not t.startswith('מושב ') and t!='מושב']
+        if today: DOUBT.append((o['n'],'הלמ"ס: מושב; ויקיפדיה/היסטוריה: מושבה → מושבה'))
+    sec=sorted(set(sec),key=SEC.index)
+    return ', '.join([prim]+sec)
+for o in out:
+    o['t0']=o.get('t')
+    if o.get('per'):
+        prev=None
+        for p in o['per']:
+            if p['t'].startswith('אוחד ליישוב אחר'): p['x']=1; p['t']=prev or classify('',o)
+            else:
+                if 'מעברה' in p['t']: DOUBT.append((o['n'],'מעברה %s–%s → יישוב'%(p['a'],p['b'])))
+                p['t']=classify(p['t'],o); prev=p['t']
+        # a moshava stays a moshava after becoming a local council (not after becoming a city)
+        mos=[s for s in SEC[9:12] if any(s in q['t'] for q in o['per'])]
+        if mos:
+            for p in o['per']:
+                if p['t'].startswith('מועצה מקומית') and 'מושבה' not in p['t']: p['t']=', '.join([p['t']]+mos)
+    if o.get('gone'):
+        o['t']=o['per'][-1]['t']
+        if o['per'][-1].get('x'): o['x']=1
+    elif o['t0']=='אוחד ליישוב אחר' or (o['t0'] or '').startswith('אוחד'):
+        o['x']=1; o['t']=o['per'][-1]['t'] if o.get('per') else classify('',o)
+    else:
+        o['t']=classify(o['t0'] or '',o,today=True)
+        if o.get('per') and o['per'][-1]['b'] is None:
+            last=o['per'][-1]['t']
+            if last.split(',')[0]!=o['t'].split(',')[0]: DOUBT.append((o['n'],'תקופה אחרונה "%s" מול היום "%s"'%(last,o['t'])))
+            if 'מושבה' in last and 'מושבה' not in o['t'] and not o['t'].startswith('עיר'):
+                tt=[t for t in o['t'].split(', ') if t not in ('מושב','מושב דתי','מושב שיתופי')]
+                if len(tt)<len(o['t'].split(', ')): DOUBT.append((o['n'],'הלמ"ס: מושב; בהיסטוריה: מושבה → מושבה'))
+                o['t']=', '.join(tt+[s for s in SEC[9:12] if s in last])
+    if o.get('g')=='מעורב' and not o['t'].startswith(('עיר','מועצה')): DOUBT.append((o['n'],'קבוצה מעורבת → '+o['t']))
+    if (o['t0'] or '').startswith('ללא אוכלוסייה') and o['n'] not in NOPOP and 'התנחלות' not in o['t']: DOUBT.append((o['n'],'ללא אוכלוסייה רשומה → '+o['t']))
+    del o['t0']
+print('artzi not matched:',sorted(ARTZI-artzi_hit))
+print('types:',collections.Counter(t for o in out for t in o['t'].split(', ')))
+print('period types:',collections.Counter(t for o in out for p in o.get('per',[]) for t in p['t'].split(', ')))
+for d in DOUBT: print('DOUBT',*d)
+
 json.dump({'year':popcol.split()[-1],'rows':out},open('data.json','w'),ensure_ascii=False,separators=(',',':'))
 print(len(out))

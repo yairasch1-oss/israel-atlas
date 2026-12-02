@@ -144,13 +144,21 @@ const fmt=n=>n==null?'—':n.toLocaleString('he-IL');
 /* ---------- categories ---------- */
 const UNK='לא ידוע';
 const CATS={
-  t:{label:'סוג יישוב',order:['עיר','יישוב עירוני','קיבוץ','מושב','מושב שיתופי','יישוב קהילתי','יישוב כפרי','כפר','יישוב מוסדי','שבט בדואי','מושבה','מושבת ברון','מושבת יק"א','מעברה','היאחזות נח"ל','מאחז','התנחלות','אוחד ליישוב אחר','ללא אוכלוסייה רשומה'],
-     color:{'עיר':'#1E2328','יישוב עירוני':'#6B7280','קיבוץ':'#D9480F','מושב':'#2F9E44','מושב שיתופי':'#94D82D','יישוב קהילתי':'#1C7ED6','יישוב כפרי':'#7048E8','כפר':'#B08900','יישוב מוסדי':'#868E96','שבט בדואי':'#D6336C','התנחלות':'#C92A2A','מושבה':'#8F5B34','מושבת ברון':'#5C3A21','מושבת יק"א':'#B07A3A','מעברה':'#E8A33D','היאחזות נח"ל':'#5C940D','מאחז':'#E64980','אוחד ליישוב אחר':'#B4BAC0','ללא אוכלוסייה רשומה':'#ADB5BD'}},
+  t:{label:'גודל ומעמד',order:['עיר','מועצה מקומית','יישוב','כפר','קיבוץ','קיבוץ דתי','קיבוץ תק"מ','קיבוץ שומר צעיר','מושב','מושב דתי','מושב שיתופי','התנחלות','שבט בדואי','מושבה','מושבת ברון','מושבת יק"א','יישוב מוסדי','היאחזות נח"ל'],
+     color:{'עיר':'#1E2328','מועצה מקומית':'#6B7280','יישוב':'#1C7ED6','כפר':'#B08900','קיבוץ':'#D9480F','קיבוץ דתי':'#7F2704','קיבוץ תק"מ':'#F76707','קיבוץ שומר צעיר':'#FFA94D','מושב':'#2F9E44','מושב דתי':'#1B5E20','מושב שיתופי':'#94D82D','התנחלות':'#C92A2A','שבט בדואי':'#D6336C','מושבה':'#8F5B34','מושבת ברון':'#5C3A21','מושבת יק"א':'#C08A4A','יישוב מוסדי':'#7048E8','היאחזות נח"ל':'#0B7285'}},
   sg:{label:'תת קבוצה',order:['חילוני','דתי','חרדי','סוני','שיעי','בדואי','נוצרי',"צ'רקסי",'דרוזי','מעורב',UNK],
      color:{'חילוני':'#4DABF7','דתי':'#1864AB','חרדי':'#212529','סוני':'#2B8A3E','שיעי':'#82C91E','בדואי':'#E8590C','נוצרי':'#AE3EC9',"צ'רקסי":'#F59F00','דרוזי':'#C2255C','מעורב':'#868E96',[UNK]:'#CED4DA'}},
   g:{label:'קבוצת אוכלוסייה',order:['יהודי','לא יהודי','מעורב',UNK],
      color:{'יהודי':'#1C7ED6','לא יהודי':'#0CA678','מעורב':'#7048E8',[UNK]:'#ADB5BD'}},
 };
+const PRIM=['עיר','מועצה מקומית','יישוב','כפר'];   // primary: size / status (first type)
+const TSUB={'קיבוץ':['קיבוץ דתי','קיבוץ תק"מ','קיבוץ שומר צעיר'],'מושב':['מושב דתי','מושב שיתופי'],'מושבה':['מושבת ברון','מושבת יק"א']};
+const SECS=CATS.t.order.slice(4), TPAR={}; Object.entries(TSUB).forEach(([p,l])=>l.forEach(x=>TPAR[x]=p));
+CATS.cat={label:'קטגוריה',order:SECS,color:CATS.t.color};
+// secondary categories that decide the filter: the most specific ones (a kibbutz with a sub-category is matched by its sub-category)
+const leaves=ts=>{ const sec=ts.slice(1); return sec.filter(t=>!(TSUB[t]&&TSUB[t].some(x=>sec.includes(x)))); };
+const dispT=(ts,x)=>ts.filter(t=>!(TSUB[t]&&TSUB[t].some(y=>ts.includes(y)))).join(' · ')+(x?' · אוחד ליישוב אחר':'');
+const typeOk=ts=>{ if(!S.t.has(ts[0])) return false; const l=leaves(ts); return !l.length||l.some(t=>S.t.has(t)); };
 const SUBS={'יהודי':['חילוני','דתי','חרדי','מעורב',UNK],'לא יהודי':['סוני','שיעי','בדואי','נוצרי',"צ'רקסי",'דרוזי','מעורב',UNK]};
 const skey=d=>d.g+'|'+(d.sg||UNK);
 ROWS.forEach(d=>{ if(!d.g) d.g=UNK; if(SUBS[d.g]&&!d.sg) d.sg=UNK; d.ts=(d.t||'').split(/\s*,\s*/).filter(Boolean); d.t=d.ts[0]||''; d.n=d.n.replace(/\s+-\s*/g,'-'); });
@@ -162,9 +170,8 @@ const yl=v=>v<=YMIN?'לפני 1870':String(v);
 const S={sgk:new Set(Object.entries(SUBS).flatMap(([g,l])=>l.map(x=>g+'|'+x))), gone:false, size:false,   /* both off by default (user) */ g:new Set(CATS.g.order), t:new Set(CATS.t.order), 
   y0:YMIN, y1:YMAX, yUnk:true, color:'none', playing:false, when:null};
 
-const MG='אוחד ליישוב אחר';
 const HIDE_TODAY=new Set(['ירושלים הירדנית']);   // historical-only points: not shown on today's map
-const isMerged=d=>((d._p?d._p.t:d.t)||'').startsWith(MG);   // merged into another locality: stays on the map, faded
+const isMerged=d=>!!(d._p?d._p.x:d.x);   // merged into another locality: stays on the map, faded
 function periodAt(d,Y){ return d.per.find(p=>p.a<=Y&&(p.b==null||Y<p.b)); }
 function visible(d){
   d._p=null;
@@ -172,13 +179,13 @@ function visible(d){
   if(SUBS[d.g]&&!S.sgk.has(skey(d))) return false;
   if(S.when!=null){ // historical map: what existed in that year
     if(d.per){ const p=periodAt(d,S.when); if(!p) return false; d._p=p;
-      if(!p.t.split(/\s*,\s*/).some(t=>S.t.has(t))) return false; }
-    else { if(d.yr==null||d.yr>S.when) return false; if(!d.ts.some(t=>S.t.has(t))) return false; }
+      if(!typeOk(p.t.split(/\s*,\s*/))) return false; }
+    else { if(d.yr==null||d.yr>S.when) return false; if(!typeOk(d.ts)) return false; }
     const fy=Math.max(YMIN,d._p?d._p.a:d.yr); return fy>=S.y0 && fy<=S.y1;   // periods from 1800 = 'before 1870'
   }
   if(HIDE_TODAY.has(d.n)) return false;
   if(d.gone&&!S.gone&&!isMerged(d)) return false;
-  if(!d.ts.some(t=>S.t.has(t))) return false;
+  if(!typeOk(d.ts)) return false;
   if(d.yr==null) return S.yUnk;
   return d.yr>=S.y0 && d.yr<=S.y1;
 }
@@ -188,6 +195,7 @@ function dotColor(d){
   if(S.color==='none') return '#1E2328';
   if(S.color==='y') return yearColor(d._p?d._p.a:d.yr);
   if(S.color==='t'&&d._p) return CATS.t.color[d._p.t.split(/\s*,\s*/)[0]]||'#ADB5BD';
+  if(S.color==='cat'){ const l=leaves(d._p?d._p.t.split(/\s*,\s*/):d.ts); return l.length?CATS.t.color[l[0]]:'#CED4DA'; }
   return CATS[S.color].color[d[S.color]]||'#ADB5BD';
 }
 
@@ -316,8 +324,8 @@ function onHover(x,y){
   if(d!==hover){ hover=d; redraw(); }
   cv.style.cursor=d?'pointer':'';
   if(!d){ tip.style.display='none'; return; }
-  const bits=d.gone?[d.ts.join(' · '),'לא קיים · '+(d.per[0].a<=YMIN?'לפני 1870':d.per[0].a)+'–'+d.per[d.per.length-1].b]:[d.ts.join(' · '), d.p?fmt(d.p)+' תושבים':null, d.y?'נוסד '+d.y+(d.ys?'*':''):(d.yr===YMIN?'נוסד לפני 1870':null)].filter(Boolean);
-  if(d._p){ bits.length=0; bits.push(d._p.t, d._p.a+(d._p.b?'–'+d._p.b:'')); }
+  const bits=d.gone?[dispT(d.ts,d.x),'לא קיים · '+(d.per[0].a<=YMIN?'לפני 1870':d.per[0].a)+'–'+d.per[d.per.length-1].b]:[dispT(d.ts,d.x), d.p?fmt(d.p)+' תושבים':null, d.y?'נוסד '+d.y+(d.ys?'*':''):(d.yr===YMIN?'נוסד לפני 1870':null)].filter(Boolean);
+  if(d._p){ bits.length=0; bits.push(dispT(d._p.t.split(/\s*,\s*/),d._p.x), d._p.a+(d._p.b?'–'+d._p.b:'')); }
   tip.innerHTML=`<b>${nm(d)}</b><br><span>${bits.join(' · ')}</span>`;
   tip.style.display='block';
   const tw=tip.offsetWidth; let left=d._x-tw/2; left=Math.max(8,Math.min(W-tw-8,left));
@@ -330,11 +338,11 @@ function subText(d){ if(d.g==='מעורב') return d.sm?'בעיקר '+d.sm:null;
 function select(d){
   selected=d; redraw();
   if(!d){ card.style.display='none'; return; }
-  const rows=d.area?[['סוג יישוב',d.ts.join(', ')],['מצב',d.gone?'לא קיים':'הוקם מחדש'],['אזור',d.area],['קבוצת אוכלוסייה',d.g],['אוכלוסייה בעת הפינוי',d.pe?fmt(d.pe):null],['ויקיפדיה',`<a href="https://he.wikipedia.org/wiki/${encodeURIComponent(d.wiki.replace(/ /g,'_'))}" target="_blank" rel="noopener" style="color:inherit">${d.wiki}</a>`]]:[['סוג יישוב',d.ts.join(', ')],['קבוצת אוכלוסייה',d.g],['תת קבוצה',subText(d)],['אוכלוסייה '+YEAR,fmt(d.p)],
+  const rows=d.area?[['סוג יישוב',dispT(d.ts,d.x)],['מצב',d.gone?'לא קיים':'הוקם מחדש'],['אזור',d.area],['קבוצת אוכלוסייה',d.g],['אוכלוסייה בעת הפינוי',d.pe?fmt(d.pe):null],['ויקיפדיה',`<a href="https://he.wikipedia.org/wiki/${encodeURIComponent(d.wiki.replace(/ /g,'_'))}" target="_blank" rel="noopener" style="color:inherit">${d.wiki}</a>`]]:[['סוג יישוב',dispT(d.ts,d.x)],['קבוצת אוכלוסייה',d.g],['תת קבוצה',subText(d)],['אוכלוסייה '+YEAR,fmt(d.p)],
     ['שנת ייסוד',d.y?(d.ys?d.y+'* (היו הפסקות — ראו תקופות)':d.per?d.y+' (תקופה נוכחית)':d.y):(d.yn||'—')],['מחוז',d.d],['נפה',d.f],
     ['מעמד',d.m],[d.m==='חלק ממועצה אזורית'?'מועצה אזורית':'רשות',d.k],['תנועה',d.o],["גובה ממוצע",d.h!=null?d.h+' מ\'':null],['סמל יישוב',d.id]]
     .filter(r=>r[1]!=null&&r[1]!=='');
-  const hist=d.per?`<h4 style="margin:14px 0 6px;font-size:12px;font-weight:500;color:#5B636B">תקופות</h4>`+d.per.map(p=>`<div style="padding:3px 0"><span style="font-variant-numeric:tabular-nums">${p.b?`\u2066${p.a<=YMIN?'לפני 1870':p.a}–${p.b}\u2069`:`מ־${p.a<=YMIN?'לפני 1870':p.a} ועד היום`}</span> · ${p.n?p.n+' · ':''}${p.t}${p.note?`<div style="color:#868E96;font-size:12px">${p.note}</div>`:''}</div>`).join(''):'';
+  const hist=d.per?`<h4 style="margin:14px 0 6px;font-size:12px;font-weight:500;color:#5B636B">תקופות</h4>`+d.per.map(p=>`<div style="padding:3px 0"><span style="font-variant-numeric:tabular-nums">${p.b?`\u2066${p.a<=YMIN?'לפני 1870':p.a}–${p.b}\u2069`:`מ־${p.a<=YMIN?'לפני 1870':p.a} ועד היום`}</span> · ${p.n?p.n+' · ':''}${dispT(p.t.split(/\s*,\s*/),p.x)}${p.note?`<div style="color:#868E96;font-size:12px">${p.note}</div>`:''}</div>`).join(''):'';
   card.querySelector('.body').innerHTML=`<h2>${d.n}</h2><div class="en">${d.en||(d.area?'יישוב שאינו קיים':'')}</div><dl>${rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</dl>${hist}`;
   card.style.display='block';
 }
@@ -378,7 +386,16 @@ function refreshCounts(){              // counts and categories of the year on v
     document.querySelectorAll('#p-group .opts label.sub').forEach(l=>{ const n=m[l.dataset.k]||0; l.style.display=n?'':'none'; l.querySelector('.n').textContent=fmt(n); }); }
   const unk=document.getElementById('y-unk').parentElement; unk.style.display=S.when==null?'':'none';
 }
-buildChecks('p-type','t');
+(function buildTypes(){
+  const p=document.getElementById('p-type'), box=p.querySelector('.opts');
+  const lab=(k,sub)=>`<label data-k="${k}"${sub?' class="sub" style="padding-inline-start:22px;font-size:12.5px"':''}><input type="checkbox" value="${k}" checked><span class="sw" style="background:${CATS.t.color[k]}${sub?';width:8px;height:8px':''}"></span>${k}<span class="n"></span></label>`;
+  const hd=t=>`<div style="font-size:11.5px;color:#868E96;margin:6px 2px 2px">${t}</div>`;
+  box.innerHTML=hd('גודל ומעמד')+PRIM.map(k=>lab(k)).join('')+hd('קטגוריה')+SECS.filter(k=>!TPAR[k]).map(k=>lab(k)+(TSUB[k]||[]).map(x=>lab(x,1)).join('')).join('');
+  box.addEventListener('change',e=>{ const k=e.target.value, on=e.target.checked;
+    [k,...(TSUB[k]||[])].forEach(x=>{ on?S.t.add(x):S.t.delete(x); box.querySelector(`input[value="${x}"]`).checked=on; }); update(); });
+  p.querySelectorAll('[data-all],[data-none]').forEach(b=>b.onclick=()=>{
+    const all=b.hasAttribute('data-all'); box.querySelectorAll('input').forEach(i=>{i.checked=all; all?S.t.add(i.value):S.t.delete(i.value);}); update(); });
+})();
 (function buildGroups(){
   const p=document.getElementById('p-group'), box=p.querySelector('.opts');
   box.innerHTML=CATS.g.order.map(k=>`<label data-k="${k}"><input type="checkbox" value="${k}" checked><span class="sw" style="background:${CATS.g.color[k]}"></span>${k}<span class="n"></span></label>`+
@@ -393,7 +410,7 @@ buildChecks('p-type','t');
     box.querySelectorAll('input').forEach(i=>{ i.checked=all; i.indeterminate=false; if(i.dataset.sub) all?S.sgk.add(i.dataset.sub):S.sgk.delete(i.dataset.sub); else all?S.g.add(i.value):S.g.delete(i.value); }); update(); });
 })();
 
-const COLORS=[['none','אחיד'],['t','סוג יישוב'],['g','קבוצת אוכלוסייה'],['sg','תת קבוצה'],['y','שנת ייסוד']];
+const COLORS=[['none','אחיד'],['t','גודל ומעמד'],['cat','קטגוריה'],['g','קבוצת אוכלוסייה'],['sg','תת קבוצה'],['y','שנת ייסוד']];
 document.querySelector('#p-color .opts').innerHTML=COLORS.map(([k,l])=>`<label><input type="radio" name="col" value="${k}" ${k==='none'?'checked':''}> ${l}</label>`).join('');
 document.querySelector('#p-color').addEventListener('change',e=>{ S.color=e.target.value; update(); });
 
@@ -477,8 +494,8 @@ function legend(){
   if(S.color==='y'){
     el.innerHTML='<h4>שנת ייסוד</h4>'+ERAS.map(e=>`<div class="row"><span class="sw" style="background:${e[2]}"></span>${e[1]}</div>`).join('')+'<div class="row"><span class="sw" style="background:#CED4DA"></span>ללא נתון</div>';
   } else {
-    const c=CATS[S.color], cnt=countBy(S.color);
-    el.innerHTML=`<h4>${c.label}</h4>`+c.order.filter(k=>cnt[k]).map(k=>`<div class="row"><span class="sw" style="background:${c.color[k]}"></span>${k}</div>`).join('');
+    const c=CATS[S.color], cnt=countBy(S.color==='cat'?'t':S.color);
+    el.innerHTML=`<h4>${c.label}</h4>`+c.order.filter(k=>cnt[k]).map(k=>`<div class="row"${TPAR[k]&&S.color==='cat'?' style="padding-inline-start:14px"':''}><span class="sw" style="background:${c.color[k]}"></span>${k}</div>`).join('')+(S.color==='cat'?'<div class="row"><span class="sw" style="background:#CED4DA"></span>ללא קטגוריה</div>':'');
   }
   el.style.display='block';
 }
