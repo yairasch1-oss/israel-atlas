@@ -28,6 +28,13 @@ html,body{margin:0;height:100%;background:var(--sea);font-family:Heebo,system-ui
 .chip.on{background:var(--chipOn);color:#fff}
 .chip .car{font-size:9px;opacity:.7}
 .sep{flex:none;width:1px;height:20px;background:var(--line);margin:0 2px}
+#c-adv{margin-inline-start:auto}
+#c-adv.dot::after{content:'';position:absolute;top:4px;left:6px;width:7px;height:7px;border-radius:50%;background:#E03131}
+#bar2{position:absolute;top:57px;inset-inline:0;display:none;align-items:center;gap:8px;padding:10px 16px;
+  background:rgba(251,250,247,.92);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);z-index:5;overflow-x:auto;scrollbar-width:none}
+#bar2::-webkit-scrollbar{display:none}
+body.adv #bar2{display:flex}
+body.adv #zoom,body.adv #card{top:124px} body.adv #c-layers{top:202px}
 #count{margin-inline-start:auto;font-size:13px;color:var(--ink2);white-space:nowrap;padding-inline-start:12px}
 #count b{color:var(--ink);font-weight:500}
 #reset{border:0;background:none;font:inherit;font-size:13px;color:var(--ink2);text-decoration:underline;cursor:pointer;white-space:nowrap;display:none}
@@ -101,16 +108,18 @@ input[type=checkbox],input[type=radio]{accent-color:var(--ink);margin:0}
   <div id="title">יישובי ישראל</div>
   <button class="chip" data-pop="p-when" id="c-when">מפה בשנה: 2026 <span class="car">▼</span></button>
   <div class="sep"></div>
-  <button class="chip" id="c-size">גודל לפי אוכלוסייה</button>
-  <div class="sep"></div>
   <button class="chip" data-pop="p-group">קבוצת אוכלוסייה <span class="car">▼</span></button>
   <button class="chip" data-pop="p-type">סוג יישוב <span class="car">▼</span></button>
-  <button class="chip" data-pop="p-year">שנת ייסוד <span class="car">▼</span></button>
-  <button class="chip" id="c-gone"><span style="display:inline-block;width:9px;height:9px;border:1.5px solid currentColor;border-radius:50%"></span> יישובים שאינם קיימים</button>
-  <div class="sep"></div>
   <button class="chip" data-pop="p-color">צבע: אחיד <span class="car">▼</span></button>
+  <button class="chip" id="c-adv">הגדרות מתקדמות <span class="car">▼</span></button>
+</div>
+<div id="bar2">
+  <button class="chip" id="c-size">גודל לפי אוכלוסייה</button>
+  <button class="chip" id="c-gone"><span style="display:inline-block;width:9px;height:9px;border:1.5px solid currentColor;border-radius:50%"></span> יישובים שאינם קיימים</button>
+  <button class="chip" data-pop="p-year">שנת ייסוד <span class="car">▼</span></button>
   <button id="reset">איפוס</button>
   <div id="count"></div>
+</div>
 </div>
 <div class="pop" id="p-group"><h4>קבוצת אוכלוסייה</h4><div class="acts"><button data-all>הכל</button><button data-none>נקה</button></div><div class="opts"></div></div>
 <div class="pop" id="p-type"><h4>סוג יישוב</h4><div style="font-size:11.5px;color:#868E96;margin:-4px 0 6px">יישוב עם כמה סוגים מוצג אם אחד מהם מסומן</div><div class="acts"><button data-all>הכל</button><button data-none>נקה</button></div><div class="opts"></div></div>
@@ -442,6 +451,7 @@ const COLORS=[['none','אחיד'],['t','סוג יישוב'],['g','קבוצת א�
 document.querySelector('#p-color .opts').innerHTML=COLORS.map(([k,l])=>`<label><input type="radio" name="col" value="${k}" ${k==='none'?'checked':''}> ${l}</label>`).join('');
 document.querySelector('#p-color').addEventListener('change',e=>{ S.color=e.target.value; update(); });
 
+document.getElementById('c-adv').onclick=e=>{ e.stopPropagation(); closePops(); document.body.classList.toggle('adv'); document.getElementById('c-adv').classList.toggle('on',document.body.classList.contains('adv')); update(); };
 document.getElementById('c-gone').onclick=e=>{ e.stopPropagation(); S.gone=!S.gone; update(); };
 document.getElementById('c-size').onclick=e=>{ e.stopPropagation(); S.size=!S.size; update(); };
 
@@ -507,6 +517,7 @@ function update(){
   const n=ROWS.filter(visible).length;
   document.getElementById('count').innerHTML=S.when==null?`מוצגים <b>${fmt(n)}</b> מתוך ${fmt(ROWS.length)} יישובים`:`<b>${fmt(n)}</b> יישובים ב־${yl(S.when)}`;
   document.getElementById('reset').style.display=(yOn||S.g.size<CATS.g.order.length||S.t.size<CATS.t.order.length||S.color!=='none'||S.size||S.gone||S.when!=null)?'inline':'none';
+  document.getElementById('c-adv').classList.toggle('dot',!document.body.classList.contains('adv')&&(S.size||S.gone||yOn));   // an advanced setting is active while the row is closed
   refreshCounts(); legend(); syncLayers(); redraw();
 }
 document.getElementById('reset').onclick=e=>{ e.stopPropagation();
