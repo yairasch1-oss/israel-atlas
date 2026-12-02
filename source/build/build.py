@@ -15,6 +15,7 @@ coord_fb=[]
 TYPE={191:'מושב',192:'מושב שיתופי',193:'קיבוץ',310:'מושב',320:'מושב שיתופי',330:'קיבוץ',340:'יישוב מוסדי',
       350:'יישוב כפרי',370:'יישוב קהילתי',440:'יישוב מוסדי',450:'כפר',460:'שבט בדואי',510:'ללא אוכלוסייה רשומה'}
 REL={1:'יהודי',2:'לא יהודי',3:'לא יהודי',4:'מעורב'}   # Bedouin tribes (code 3) count as לא יהודי (user)
+REGIONAL_URBAN={'צור משה':'מושב','עתלית':'יישוב כפרי','קיסריה':'יישוב כפרי'}   # the rest of the 2,000+ Jewish localities in regional councils are יישוב קהילתי
 ORG={1:'תנועת המושבים',2:'הפועל המזרחי',3:'הקיבוץ הדתי',8:'פועלי אגודת ישראל',15:'התנועה הקיבוצית'}
 out=[]; dropped=[]
 for r in rows[1:]:
@@ -25,6 +26,10 @@ for r in rows[1:]:
     status=g(r,'שם מעמד מונציפאלי') or ''
     if t<300: typ='עיר' if status=='עירייה' else ('יישוב עירוני' if t<191 or 250<=t else TYPE[t])
     else: typ=TYPE.get(t,'')
+    # CBS gives an "urban" code to every locality of 2,000+ residents, even inside a regional council. Such a locality is not an urban
+    # locality (user, Dec 2026): non-Jewish → כפר; Jewish → its real form (Hebrew Wikipedia lead sentence), mostly יישוב קהילתי.
+    if typ=='יישוב עירוני' and status.startswith('מועצה אזורית'):
+        typ='כפר' if g(r,'דת יישוב')!=1 else REGIONAL_URBAN.get(name,'יישוב קהילתי')
     urban='עירוני' if t<300 else 'כפרי'
     if status.startswith('מועצה אזורית'): mstat,council='חלק ממועצה אזורית',status.replace('מועצה אזורית','').strip()
     elif status in('עירייה','מועצה מקומית'): mstat,council=status,name
