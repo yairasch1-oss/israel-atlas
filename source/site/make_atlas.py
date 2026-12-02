@@ -60,6 +60,37 @@ document.getElementById('zout').onclick=()=>map.zoomOut({duration:220});
 '''+T[b:]
 rep("cv.style.cursor=d?'pointer':'';","map.getCanvas().style.cursor=d?'pointer':'';")
 
+# ---------- layer switcher: base (map / relief / satellite) + historical map of the year ----------
+rep('#zoom button+button{border-top:1px solid var(--line)}','''#zoom button+button{border-top:1px solid var(--line)}
+#c-layers{position:absolute;top:150px;right:16px;z-index:4;width:36px;height:36px;border:1px solid var(--ink);border-radius:8px;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--ink);padding:0}
+#c-layers:hover{background:#F1F0EC}#c-layers.on{background:var(--ink);color:#fff}
+#p-layers .seg{display:flex;border:1px solid var(--ink);border-radius:16px;overflow:hidden;margin-bottom:4px}
+#p-layers .seg label{flex:1;justify-content:center;padding:5px 0;margin:0;font-size:13px}
+#p-layers .seg input{display:none}
+#p-layers .seg label:has(input:checked){background:var(--ink);color:#fff}
+#p-layers .seg label+label{border-inline-start:1px solid var(--ink)}
+#h-desc{font-size:12px;color:#868E96;line-height:1.45;margin:2px 0 8px}
+#h-op{width:100%;accent-color:#1E2328;direction:rtl}''')
+rep('<div id="tip"></div>','''<button id="c-layers" data-pop="p-layers" aria-label="שכבות מפה" title="שכבות מפה"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path d="M9 2.5 16 6.2 9 9.9 2 6.2Z"/><path d="M2 9.2 9 12.9 16 9.2"/><path d="M2 12.2 9 15.9 16 12.2"/></svg></button>
+<div class="pop" id="p-layers" style="width:270px">
+  <h4>רקע</h4>
+  <div class="seg"><label><input type="radio" name="base" value="map" checked>מפה</label><label><input type="radio" name="base" value="relief">תבליט</label><label><input type="radio" name="base" value="sat">לוויין</label></div>
+  <div style="border-top:1px solid #eee;margin-top:10px;padding-top:10px">
+    <h4>מפה היסטורית</h4>
+    <label><input type="checkbox" id="h-on" checked> הצג את מפת התקופה כשבוחרים שנה</label>
+    <div id="h-desc"></div>
+    <div id="h-opwrap"><div style="display:flex;justify-content:space-between;font-size:12px;color:#5B636B"><span>שקיפות</span><span id="h-opv">65%</span></div><input type="range" id="h-op" min="15" max="100" step="5" value="65"></div>
+  </div>
+</div>
+<div id="tip"></div>''')
+rep("  legend(); redraw();\n}","  legend(); syncLayers(); redraw();\n}")
+rep('/* ---------- start ---------- */','''/* ---------- layer switcher ---------- */
+document.querySelectorAll('#p-layers input[name=base]').forEach(i=>i.onchange=()=>{ LY.base=i.value; syncLayers(); });
+document.getElementById('h-on').onchange=e=>{ LY.hist=e.target.checked; syncLayers(); };
+document.getElementById('h-op').oninput=e=>{ LY.op=+e.target.value/100; document.getElementById('h-opv').textContent=e.target.value+'%'; syncLayers(); };
+
+/* ---------- start ---------- */''')
+
 # ---------- start ----------
 rep("addEventListener('resize',()=>{ const k=view.s/baseS; resize(); const c=[view.cx,view.cy]; fit(); view.s=baseS*k; [view.cx,view.cy]=c; redraw(); });\nresize(); fit(); update();",
     "resize(); update();\nmap.on('load',()=>{ addOverlays(); redraw(); });")
@@ -67,12 +98,29 @@ rep("addEventListener('resize',()=>{ const k=view.s/baseS; resize(); const c=[vi
 # ---------- basemap style + our own overlays (Green Line, Golan, faded neighbours at country scale) ----------
 STYLE=r'''
 const LAND='#FBFAF7', WATER='#DCE4E8', ROAD='#E7E4DD', ROAD2='#EFEDE7';
+/* historical map sheets: Palestine Open Maps tiles (all sheets public domain), chosen by the year on view */
+const POM='https://palopenmaps.org/tiles/';
+const HIST={
+  'h-pef':  {tiles:POM+'pal63k-1880/{z}/{x}/{y}@2x.jpg', maxzoom:15, label:'מפת הסקר של הקרן לחקירת ארץ ישראל (PEF), 1871–1877', credit:'Palestine Exploration Fund 1871–77'},
+  'h-1940': {tiles:POM+'pal-1940s/{z}/{x}/{y}.jpg', maxzoom:18, label:'מפות מחלקת המדידות של המנדט, 1929–1948', credit:'Survey of Palestine 1929–48'},
+  'h-1951': {tiles:POM+'isr250k-1951/{z}/{x}/{y}@2x.jpg', maxzoom:14, label:'מפת מחלקת המדידות של ישראל 1:250,000, 1951', credit:'Survey of Israel 1951'},
+  'h-1950s':{tiles:POM+'pal100k-1950s/{z}/{x}/{y}.jpg', maxzoom:15, minzoom:10.5, label:'ובזום קרוב: מפות 1:100,000 עם עדכונים עד 1958', credit:'Survey of Palestine/Israel 1:100,000 1942–58'},
+  'h-air':  {tiles:'https://cdn.jsdelivr.net/gh/bothness/pom-tiles@2d154a81c81c2647f74dd4ceee4b1bee66119e79/aerial1940s/{z}/{x}/{y}.png', maxzoom:16, label:'תצלומי אוויר של חיל האוויר הבריטי, 1944–1948', credit:'RAF aerial photographs 1944–48, georeferenced by Shaul Holtzman'}
+};
+function histFor(y,base){                 // which historical layers fit the year on view
+  if(y==null||y>=1967) return [];
+  if(base==='sat' && y>=1940 && y<=1948) return ['h-air'];
+  if(y<1900) return ['h-pef'];
+  if(y<=1948) return ['h-1940'];
+  return ['h-1951','h-1950s'];
+}
 const BASESTYLE={version:8,
  sources:{omt:{type:'vector',url:'https://tiles.openfreemap.org/planet'},
-   dem:{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,maxzoom:13,
-        attribution:'Terrain: Mapzen / AWS Terrain Tiles'}},
+   dem:{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,maxzoom:13},
+   sat:{type:'raster',tiles:['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg'],tileSize:256,maxzoom:15}},
  layers:[
   {id:'bg',type:'background',paint:{'background-color':LAND}},
+  {id:'sat',type:'raster',source:'sat',layout:{visibility:'none'},paint:{'raster-saturation':-.15,'raster-contrast':-.05}},
   {id:'sand',type:'fill',source:'omt','source-layer':'landcover',filter:['==',['get','class'],'sand'],paint:{'fill-color':'#F3EFE4'}},
   {id:'wood',type:'fill',source:'omt','source-layer':'landcover',filter:['match',['get','class'],['wood','forest'],true,false],paint:{'fill-color':'#EDF0E6','fill-opacity':.8}},
   {id:'grass',type:'fill',source:'omt','source-layer':'landcover',filter:['match',['get','class'],['grass','farmland'],true,false],minzoom:9,paint:{'fill-color':'#F3F4EC','fill-opacity':.6}},
@@ -90,17 +138,68 @@ const BASESTYLE={version:8,
   {id:'major',type:'line',source:'omt','source-layer':'transportation',minzoom:7,filter:['match',['get','class'],['primary','secondary'],true,false],
      paint:{'line-color':ROAD,'line-width':['interpolate',['linear'],['zoom'],7,.4,12,1.6,16,7]}},
   {id:'motorway',type:'line',source:'omt','source-layer':'transportation',filter:['match',['get','class'],['motorway','trunk'],true,false],
-     paint:{'line-color':'#E2DED6','line-width':['interpolate',['linear'],['zoom'],6,.5,12,2.2,16,9]}},
-  {id:'border',type:'line',source:'omt','source-layer':'boundary',filter:['all',['==',['get','admin_level'],2],['!=',['get','maritime'],1]],
-     paint:{'line-color':'#C4C9CC','line-width':['interpolate',['linear'],['zoom'],6,.7,12,1.4]}}
+     paint:{'line-color':'#E2DED6','line-width':['interpolate',['linear'],['zoom'],6,.5,12,2.2,16,9]}}
  ]};
+
+/* borders from OpenStreetMap (OpenMapTiles boundary layer), drawn according to the year on view:
+   GL  = Israel on one side and nothing on the other: the 1949 armistice line (Green Line) around Judea & Samaria and Gaza
+   JW  = Jordan on one side and nothing on the other: the Jordan River line (Mandate border; inside Jordan 1948–1967)
+   SYc = the line Syria claims = the Mandate border with Syria, west of the Golan
+   ILc = the line Israel claims = the eastern edge of the Golan (from 1967) */
+const NOSIDE=k=>['==',['coalesce',['get',k],''],''];
+const B_BASE=['all',['==',['get','admin_level'],2],['!=',['get','maritime'],1]];
+const B_GL=['any',['all',['==',['get','adm0_l'],'ISR'],NOSIDE('adm0_r')],['all',['==',['get','adm0_r'],'ISR'],NOSIDE('adm0_l')]];
+const B_JW=['any',['all',['==',['get','adm0_l'],'JOR'],NOSIDE('adm0_r')],['all',['==',['get','adm0_r'],'JOR'],NOSIDE('adm0_l')]];
+const B_SY=['==',['get','claimed_by'],'SY'], B_IL=['==',['get','claimed_by'],'IL'];
+function borderFilters(y){
+  const now=y==null, gl=now||y>=1949, jw=now||y<1948||y>=1967, il=now||y>=1967, syDash=now||y>=1967;
+  const solid=['all',B_BASE,['!',B_GL],['!',B_JW],['!',B_IL],['!',B_SY]];
+  const extra=[]; if(jw) extra.push(B_JW); if(il) extra.push(B_IL); if(!syDash) extra.push(B_SY);
+  const dash=[]; if(gl) dash.push(B_GL); if(syDash) dash.push(B_SY);
+  return {solid:['any',solid,['all',B_BASE,['any',false,...extra]]], dash:['all',B_BASE,['any',false,...dash]]};
+}
+
+const LY={base:'map', hist:true, op:.65};
+let READY=false, LASTKEY='';
 function addOverlays(){
   const poly=rings=>({type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:rings}});
   map.addSource('nb',{type:'geojson',data:{type:'FeatureCollection',features:GEO.neighbors.map(poly)}});
-  map.addLayer({id:'nb-fade',type:'fill',source:'nb',maxzoom:10,paint:{'fill-color':'#F1F0EB','fill-opacity':['interpolate',['linear'],['zoom'],6,.75,9.5,0]}},'water');
-  map.addSource('lines',{type:'geojson',data:{type:'FeatureCollection',features:GEO.lines.map(c=>({type:'Feature',properties:{},geometry:{type:'LineString',coordinates:c}}))}});
-  map.addLayer({id:'lines',type:'line',source:'lines',paint:{'line-color':'#AEB4B9','line-width':.9,'line-dasharray':[3,3],
-    'line-opacity':['interpolate',['linear'],['zoom'],7,.9,13,.45]}});
+  map.addLayer({id:'nb-fade',type:'fill',source:'nb',maxzoom:9,paint:{'fill-color':'#F1F0EB','fill-opacity':['interpolate',['linear'],['zoom'],6,.75,8.8,0]}},'water');
+  Object.entries(HIST).forEach(([id,h])=>{
+    map.addSource(id,{type:'raster',tiles:[h.tiles],tileSize:256,maxzoom:h.maxzoom});
+    map.addLayer({id,type:'raster',source:id,minzoom:h.minzoom||0,layout:{visibility:'none'},paint:{'raster-opacity':LY.op,'raster-fade-duration':150}});
+  });
+  map.addLayer({id:'border',type:'line',source:'omt','source-layer':'boundary',filter:B_BASE,
+    paint:{'line-color':'#B9BFC3','line-width':['interpolate',['linear'],['zoom'],6,.7,12,1.4]}});
+  map.addLayer({id:'border-dash',type:'line',source:'omt','source-layer':'boundary',filter:['==',1,0],
+    paint:{'line-color':'#A9B0B5','line-width':['interpolate',['linear'],['zoom'],6,.8,12,1.3],'line-dasharray':[3,3]}});
+  READY=true; LASTKEY=''; syncLayers();
+}
+const CREDIT_EL=document.getElementById('credit'), CREDIT0=CREDIT_EL.innerHTML;
+const vis=(id,on)=>{ if(map.getLayer(id)) map.setLayoutProperty(id,'visibility',on?'visible':'none'); };
+function syncLayers(){
+  if(!READY) return;
+  const y=S.when, b=LY.base, hs=LY.hist?histFor(y,b):[];
+  const key=[y,b,hs.join(','),LY.op].join('|'); if(key===LASTKEY) return; LASTKEY=key;
+  const modern=y==null;                       // today's roads and built-up areas only on today's map
+  ['sand','wood','grass','park'].forEach(id=>vis(id,b==='map'));
+  ['built','building','rail','minor','major','motorway'].forEach(id=>vis(id,b==='map'&&modern));
+  vis('sat',b==='sat'); vis('hillshade',b!=='sat'); vis('water',b!=='sat'); vis('river',b!=='sat'); vis('nb-fade',b!=='sat');
+  map.setPaintProperty('hillshade','hillshade-exaggeration',b==='relief'
+    ?['interpolate',['linear'],['zoom'],6,.7,10,.55,14,.35]:['interpolate',['linear'],['zoom'],6,.35,10,.25,14,.15]);
+  const f=borderFilters(y); map.setFilter('border',f.solid); map.setFilter('border-dash',f.dash);
+  const lc=b==='sat'?'rgba(255,255,255,.8)':'#B9BFC3'; map.setPaintProperty('border','line-color',lc); map.setPaintProperty('border-dash','line-color',b==='sat'?'rgba(255,255,255,.8)':'#A9B0B5');
+  Object.keys(HIST).forEach(id=>{ vis(id,hs.includes(id)); map.setPaintProperty(id,'raster-opacity',id==='h-air'?Math.min(1,LY.op+.25):LY.op); });
+  // panel text + credits
+  const desc=document.getElementById('h-desc');
+  if(desc) desc.textContent = y==null ? 'בחרו שנה (״מפה בשנה״) כדי לראות את המפה ההיסטורית של התקופה.'
+    : (histFor(y,b).length ? histFor(y,b).map(id=>HIST[id].label).join(' · ') : 'אין מפה היסטורית לשנה זו (יש עד 1966).');
+  document.getElementById('h-opwrap').style.opacity=hs.length?1:.4;
+  let cr=CREDIT0;
+  if(b==='sat') cr+=' · לוויין: <a href="https://s2maps.eu" target="_blank">Sentinel-2 cloudless 2020 by EOX</a> (Copernicus)';
+  if(hs.length) cr+=' · מפה היסטורית: '+hs.map(id=>HIST[id].credit).join(', ')+' via <a href="https://palopenmaps.org" target="_blank">Palestine Open Maps</a>';
+  CREDIT_EL.innerHTML=cr;
+  document.getElementById('c-layers').classList.toggle('on',b!=='map'||hs.length>0);
 }
 '''
 rep("/* ---------- projection & view (MapLibre) ---------- */",STYLE+"\n/* ---------- projection & view (MapLibre) ---------- */")
