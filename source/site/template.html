@@ -89,12 +89,12 @@ input[type=checkbox],input[type=radio]{accent-color:var(--ink);margin:0}
   <div id="title">יישובי ישראל</div>
   <button class="chip" data-pop="p-when" id="c-when">מפה בשנה: 2026 <span class="car">▼</span></button>
   <div class="sep"></div>
-  <button class="chip on" id="c-size">גודל לפי אוכלוסייה</button>
+  <button class="chip" id="c-size">גודל לפי אוכלוסייה</button>
   <div class="sep"></div>
   <button class="chip" data-pop="p-group">קבוצת אוכלוסייה <span class="car">▼</span></button>
   <button class="chip" data-pop="p-type">סוג יישוב <span class="car">▼</span></button>
   <button class="chip" data-pop="p-year">שנת ייסוד <span class="car">▼</span></button>
-  <button class="chip on" id="c-gone"><span style="display:inline-block;width:9px;height:9px;border:1.5px solid currentColor;border-radius:50%"></span> יישובים שאינם קיימים</button>
+  <button class="chip" id="c-gone"><span style="display:inline-block;width:9px;height:9px;border:1.5px solid currentColor;border-radius:50%"></span> יישובים שאינם קיימים</button>
   <div class="sep"></div>
   <button class="chip" data-pop="p-color">צבע: אחיד <span class="car">▼</span></button>
   <button id="reset">איפוס</button>
@@ -146,7 +146,7 @@ ROWS.forEach(d=>{ d.yr = d.y!=null ? d.y : (/^ותיק/.test(d.yn||'') ? YMIN : 
 const yl=v=>v<=YMIN?'לפני 1870':String(v);
 
 /* ---------- state ---------- */
-const S={gone:true, size:true, g:new Set(CATS.g.order), t:new Set(CATS.t.order), 
+const S={gone:false, size:false,   /* both off by default (user) */ g:new Set(CATS.g.order), t:new Set(CATS.t.order), 
   y0:YMIN, y1:YMAX, yUnk:true, color:'none', playing:false, when:null};
 
 const MG='אוחד ליישוב אחר';
@@ -430,13 +430,13 @@ function update(){
   document.getElementById('c-size').style.display=S.when==null?'':'none';
   const n=ROWS.filter(visible).length;
   document.getElementById('count').innerHTML=S.when==null?`מוצגים <b>${fmt(n)}</b> מתוך ${fmt(ROWS.length)} יישובים`:`<b>${fmt(n)}</b> יישובים ב־${yl(S.when)}`;
-  document.getElementById('reset').style.display=(yOn||S.g.size<CATS.g.order.length||S.t.size<CATS.t.order.length||S.color!=='none'||!S.size||!S.gone||S.when!=null)?'inline':'none';
+  document.getElementById('reset').style.display=(yOn||S.g.size<CATS.g.order.length||S.t.size<CATS.t.order.length||S.color!=='none'||S.size||S.gone||S.when!=null)?'inline':'none';
   refreshCounts(); legend(); redraw();
 }
 document.getElementById('reset').onclick=e=>{ e.stopPropagation();
   ['g','t'].forEach(k=>{S[k]=new Set(CATS[k].order);}); document.querySelectorAll('.pop .opts input[type=checkbox]').forEach(i=>i.checked=true);
   S.y0=YMIN;S.y1=YMAX;y0.value=YMIN;y1.value=YMAX;S.yUnk=true;document.getElementById('y-unk').checked=true;
-  S.color='none'; document.querySelector('input[name=col][value=none]').checked=true; S.size=true; S.gone=true; stopPlay(); S.when=null; wY.value=TODAY; update(); };
+  S.color='none'; document.querySelector('input[name=col][value=none]').checked=true; S.size=false; S.gone=false; stopPlay(); S.when=null; wY.value=TODAY; update(); };
 
 function legend(){
   const el=document.getElementById('legend');
