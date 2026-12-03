@@ -158,7 +158,10 @@ CATS.cat={label:'קטגוריה',order:SECS,color:CATS.t.color};
 // secondary categories that decide the filter: the most specific ones (a kibbutz with a sub-category is matched by its sub-category)
 const leaves=ts=>{ const sec=ts.filter(t=>!PRIM.includes(t)); return sec.filter(t=>!(TSUB[t]&&TSUB[t].some(x=>sec.includes(x)))); };
 const dispT=(ts,x)=>ts.filter(t=>!(TSUB[t]&&TSUB[t].some(y=>ts.includes(y)))).join(' · ')+(x?' · אוחד ליישוב אחר':'');
-const typeOk=ts=>{ if(!ts.some(t=>PRIM.includes(t)&&S.t.has(t))) return false; const l=leaves(ts); return !l.length||l.some(t=>S.t.has(t)); };
+// a section with nothing checked does not filter (e.g. clear all, then tick only מושבה → all moshavot of any size)
+const typeOk=ts=>{ const pOn=PRIM.some(t=>S.t.has(t)), sOn=SECS.some(t=>S.t.has(t));
+  if(pOn&&!ts.some(t=>PRIM.includes(t)&&S.t.has(t))) return false;
+  const l=leaves(ts); if(!sOn) return true; return l.length?l.some(t=>S.t.has(t)):pOn; };
 const SUBS={'יהודי':['חילוני','דתי','חרדי','מעורב',UNK],'לא יהודי':['סוני','שיעי','בדואי','נוצרי',"צ'רקסי",'דרוזי','מעורב',UNK]};
 const skey=d=>d.g+'|'+(d.sg||UNK);
 ROWS.forEach(d=>{ if(!d.g) d.g=UNK; if(SUBS[d.g]&&!d.sg) d.sg=UNK; d.ts=(d.t||'').split(/\s*,\s*/).filter(Boolean); d.t=d.ts[0]||''; d.n=d.n.replace(/\s+-\s*/g,'-'); });
