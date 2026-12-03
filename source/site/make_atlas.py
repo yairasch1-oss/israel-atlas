@@ -2,7 +2,8 @@
 # MapLibre draws the basemap (OpenFreeMap vector tiles, OpenStreetMap data); our own canvas overlay keeps
 # drawing the localities and Hebrew labels exactly as before, positioned with map.project().
 import json, re, os
-T=open('/home/claude/site/template.html',encoding='utf-8').read()
+HERE=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(os.path.dirname(HERE))
+T=open(os.path.join(HERE,'template.html'),encoding='utf-8').read()
 def rep(a,b,cnt=1):
     global T
     assert T.count(a)>=1, 'missing: '+a[:70]
@@ -173,12 +174,10 @@ function syncLayers(){
 rep("/* ---------- projection & view (MapLibre) ---------- */",STYLE+"\n/* ---------- projection & view (MapLibre) ---------- */")
 
 assert 'view.' not in T and 'baseS' not in T, [m.start() for m in re.finditer(r'view\.|baseS',T)][:5]
-open('/home/claude/site/atlas_template.html','w',encoding='utf-8').write(T)
-os.makedirs('/home/claude/israel-atlas',exist_ok=True)
-_g=json.load(open('/home/claude/site/geo.json'))
-_g['arm']=json.load(open('/home/claude/site/armistice.json'))
-out=T.replace('/*GEO*/null',json.dumps({k:_g[k] for k in ('nb2','zones','arm')},separators=(',',':'))).replace('/*DATA*/null',open('/home/claude/site/data.json').read())
-open('/home/claude/israel-atlas/index.html','w',encoding='utf-8').write(out)
+_g=json.load(open(os.path.join(HERE,'geo.json')))
+_g['arm']=json.load(open(os.path.join(HERE,'armistice.json')))
+out=T.replace('/*GEO*/null',json.dumps({k:_g[k] for k in ('nb2','zones','arm')},separators=(',',':'))).replace('/*DATA*/null',open(os.path.join(HERE,'data.json')).read())
+open(os.path.join(ROOT,'index.html'),'w',encoding='utf-8').write(out)
 # syntax check of the inline script
 s=out[out.rindex('<script>')+8:out.rindex('</script>')]
 open('/tmp/atlas_check.js','w').write(s); print('written',len(out))
