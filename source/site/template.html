@@ -388,11 +388,12 @@ function refreshCounts(){              // counts and categories of the year on v
 }
 (function buildTypes(){
   const p=document.getElementById('p-type'), box=p.querySelector('.opts');
-  const lab=(k,sub)=>`<label data-k="${k}"${sub?' class="sub" style="padding-inline-start:22px;font-size:12.5px"':''}><input type="checkbox" value="${k}" checked><span class="sw" style="background:${CATS.t.color[k]}${sub?';width:8px;height:8px':''}"></span>${k}<span class="n"></span></label>`;
+  const q=k=>k.replace(/"/g,'&quot;');
+  const lab=(k,sub)=>`<label data-k="${q(k)}"${sub?' class="sub" style="padding-inline-start:22px;font-size:12.5px"':''}><input type="checkbox" value="${q(k)}" checked><span class="sw" style="background:${CATS.t.color[k]}${sub?';width:8px;height:8px':''}"></span>${k}<span class="n"></span></label>`;
   const hd=t=>`<div style="font-size:11.5px;color:#868E96;margin:6px 2px 2px">${t}</div>`;
   box.innerHTML=hd('גודל ומעמד')+PRIM.map(k=>lab(k)).join('')+hd('קטגוריה')+SECS.filter(k=>!TPAR[k]).map(k=>lab(k)+(TSUB[k]||[]).map(x=>lab(x,1)).join('')).join('');
   box.addEventListener('change',e=>{ const k=e.target.value, on=e.target.checked;
-    [k,...(TSUB[k]||[])].forEach(x=>{ on?S.t.add(x):S.t.delete(x); box.querySelector(`input[value="${x}"]`).checked=on; }); update(); });
+    [k,...(TSUB[k]||[])].forEach(x=>{ on?S.t.add(x):S.t.delete(x); box.querySelector(`input[value="${CSS.escape(x)}"]`).checked=on; }); update(); });
   p.querySelectorAll('[data-all],[data-none]').forEach(b=>b.onclick=()=>{
     const all=b.hasAttribute('data-all'); box.querySelectorAll('input').forEach(i=>{i.checked=all; all?S.t.add(i.value):S.t.delete(i.value);}); update(); });
 })();
