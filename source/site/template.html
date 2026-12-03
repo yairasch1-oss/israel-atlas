@@ -365,7 +365,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closePops(); sele
 
 // what a locality is in the year on view (null = did not exist then); everything counted in the menus follows the selected year
 function typesAt(d){
-  if(S.when==null) return HIDE_TODAY.has(d.n)?null:d.ts;
+  if(S.when==null) return (HIDE_TODAY.has(d.n)||(d.gone&&!S.gone&&!isMerged(d)))?null:d.ts;
   if(d.per){ const p=periodAt(d,S.when); return p?p.t.split(/\s*,\s*/):null; }
   return (d.yr!=null&&d.yr<=S.when)?d.ts:null;
 }
