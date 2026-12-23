@@ -9,7 +9,7 @@ def rows(name):
     return [dict(zip(h,['' if v is None else v for v in r])) for r in it if any(v not in (None,'') for v in r)]
 PRIM=['עיר','מועצה מקומית','יישוב','כפר']
 TPAR={'קיבוץ דתי':'קיבוץ','קיבוץ תק"מ':'קיבוץ','קיבוץ שומר צעיר':'קיבוץ','מושב דתי':'מושב','מושב שיתופי':'מושב','מושבת ברון':'מושבה','מושבת יק"א':'מושבה'}
-TRAITS=['קיבוץ','קיבוץ דתי','קיבוץ תק"מ','קיבוץ שומר צעיר','מושב','מושב דתי','מושב שיתופי','התנחלות','שבט בדואי','מושבה','מושבת ברון','מושבת יק"א','יישוב מוסדי','היאחזות נח"ל','מעברה']
+TRAITS=['קיבוץ','קיבוץ דתי','קיבוץ תק"מ','קיבוץ שומר צעיר','מושב','מושב דתי','מושב שיתופי','התנחלות','שבט בדואי','מושבה','מושבת ברון','מושבת יק"א','יישוב מוסדי','היאחזות נח"ל','מעברה','מחנה פליטים']
 ERR=[]
 def types(p):
     st=[x.strip() for x in str(p['מעמד']).split(',') if x.strip()]
@@ -24,6 +24,11 @@ def types(p):
 num=lambda v:None if v=='' else int(v)
 PER=collections.defaultdict(list)
 for p in rows('תקופות'): PER[str(p['מזהה'])].append(p)
+# population by census year (sheet אוכלוסייה); rows marked לבדיקה, or counted together with a neighbour, stay in the workbook only
+POP=collections.defaultdict(list)
+for r in (rows('אוכלוסייה') if 'אוכלוסייה' in wb.sheetnames else []):
+    if 'לבדיקה' in str(r['הערה']) or 'סמוך' in str(r['הערה']): continue
+    POP[str(r['מזהה'])].append([int(r['שנה']),int(r['סך הכול'])])
 out=[]
 K={'שם באנגלית':'en','קבוצת אוכלוסייה':'g','תת קבוצה':'sg','בעיקר':'sm','אוכלוסייה':'p','אוכלוסייה בעת הפינוי':'pe','מחוז':'d','נפה':'f',
    'מעמד מוניציפלי':'m','רשות / מועצה':'k','השתייכות ארגונית':'o',"גובה (מ')":'h','אזור':'area','ערך בוויקיפדיה':'wiki'}
@@ -32,6 +37,7 @@ for pl in rows('מקומות'):
     for c,k in K.items():
         if pl.get(c,'')!='': o[k]=pl[c]
     if pl['שנת ייסוד']!='': o['y']=int(pl['שנת ייסוד'])
+    if pid in POP: o['pop']=sorted(POP[pid])
     if pl['כוכבית']: o['ys']=1
     if pl['הערה לשנת ייסוד']: o['yn']=pl['הערה לשנת ייסוד']
     if pl['להסתיר בתצוגת היום']: o['hide']=1

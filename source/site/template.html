@@ -144,8 +144,8 @@ const fmt=n=>n==null?'—':n.toLocaleString('he-IL');
 /* ---------- categories ---------- */
 const UNK='לא ידוע';
 const CATS={
-  t:{label:'גודל ומעמד',order:['עיר','מועצה מקומית','יישוב','כפר','קיבוץ','קיבוץ דתי','קיבוץ תק"מ','קיבוץ שומר צעיר','מושב','מושב דתי','מושב שיתופי','התנחלות','שבט בדואי','מושבה','מושבת ברון','מושבת יק"א','יישוב מוסדי','היאחזות נח"ל','מעברה','ללא אופי'],
-     color:{'עיר':'#1E2328','מועצה מקומית':'#6B7280','יישוב':'#1C7ED6','כפר':'#B08900','קיבוץ':'#D9480F','קיבוץ דתי':'#7F2704','קיבוץ תק"מ':'#F76707','קיבוץ שומר צעיר':'#FFA94D','מושב':'#2F9E44','מושב דתי':'#1B5E20','מושב שיתופי':'#94D82D','התנחלות':'#C92A2A','שבט בדואי':'#D6336C','מושבה':'#8F5B34','מושבת ברון':'#5C3A21','מושבת יק"א':'#C08A4A','יישוב מוסדי':'#7048E8','היאחזות נח"ל':'#0B7285','מעברה':'#E8A33D','ללא אופי':'#CED4DA'}},
+  t:{label:'גודל ומעמד',order:['עיר','מועצה מקומית','יישוב','כפר','קיבוץ','קיבוץ דתי','קיבוץ תק"מ','קיבוץ שומר צעיר','מושב','מושב דתי','מושב שיתופי','התנחלות','שבט בדואי','מושבה','מושבת ברון','מושבת יק"א','יישוב מוסדי','היאחזות נח"ל','מעברה','מחנה פליטים','ללא אופי'],
+     color:{'עיר':'#1E2328','מועצה מקומית':'#6B7280','יישוב':'#1C7ED6','כפר':'#B08900','קיבוץ':'#D9480F','קיבוץ דתי':'#7F2704','קיבוץ תק"מ':'#F76707','קיבוץ שומר צעיר':'#FFA94D','מושב':'#2F9E44','מושב דתי':'#1B5E20','מושב שיתופי':'#94D82D','התנחלות':'#C92A2A','שבט בדואי':'#D6336C','מושבה':'#8F5B34','מושבת ברון':'#5C3A21','מושבת יק"א':'#C08A4A','יישוב מוסדי':'#7048E8','היאחזות נח"ל':'#0B7285','מעברה':'#E8A33D','מחנה פליטים':'#7950F2','ללא אופי':'#CED4DA'}},
   sg:{label:'תת קבוצה',order:['חילוני','דתי','חרדי','סוני','שיעי','בדואי','נוצרי',"צ'רקסי",'דרוזי','מעורב',UNK],
      color:{'חילוני':'#4DABF7','דתי':'#1864AB','חרדי':'#212529','סוני':'#2B8A3E','שיעי':'#82C91E','בדואי':'#E8590C','נוצרי':'#AE3EC9',"צ'רקסי":'#F59F00','דרוזי':'#C2255C','מעורב':'#868E96',[UNK]:'#CED4DA'}},
   g:{label:'קבוצת אוכלוסייה',order:['יהודי','לא יהודי','מעורב',UNK],
@@ -228,9 +228,18 @@ function resize(){
   cv.width=W*DPR; cv.height=H*DPR; cv.style.width=W+'px'; cv.style.height=H+'px';
 }
 ROWS.forEach(d=>{ const pp=d.p||d.pe; d.r0 = pp ? Math.sqrt(pp) : 0; });
+// population in year Y: between two censuses it changes gradually; outside them, the nearest one up to 10 years away
+function popAt(d,Y){
+  const a=d.pop; if(!a||!a.length) return null;
+  if(Y<=a[0][0]) return a[0][0]-Y<=10?a[0][1]:null;
+  const l=a[a.length-1]; if(Y>=l[0]) return Y-l[0]<=10?l[1]:null;
+  for(let i=1;i<a.length;i++) if(Y<=a[i][0]){ const [y0,p0]=a[i-1],[y1,p1]=a[i]; return Math.round(p0+(p1-p0)*(Y-y0)/(y1-y0)); }
+  return null;
+}
 function radius(d){
   const z=Math.pow(view.s/baseS,.38);
-  if(!S.size||S.when!=null) return 2.6*z;  // historical view: no sizes by today's population (until per-year data)
+  if(!S.size) return 2.6*z;
+  if(S.when!=null){ const n=popAt(d,S.when); return n?(1.1+Math.sqrt(n)/46)*z:1.1*z; }   // population of that year; tiny dot = no data yet
   if(!d.r0) return (d.gone?1.8:1.1)*z;
   return (1.1+d.r0/46)*z;
 }
@@ -351,12 +360,13 @@ function subText(d){ if(d.g==='מעורב') return d.sm?'בעיקר '+d.sm:null;
 function select(d){
   selected=d; redraw();
   if(!d){ card.style.display='none'; return; }
-  const rows=d.area?[['סוג יישוב',dispT(d.ts,d.x&&((d.per&&d.per[d.per.length-1].into)||1))],['מצב',d.gone?'לא קיים':'הוקם מחדש'],['אזור',d.area],['קבוצת אוכלוסייה',d.g],['אוכלוסייה בעת הפינוי',d.pe?fmt(d.pe):null],['ויקיפדיה',`<a href="https://he.wikipedia.org/wiki/${encodeURIComponent(d.wiki.replace(/ /g,'_'))}" target="_blank" rel="noopener" style="color:inherit">${d.wiki}</a>`]]:[['סוג יישוב',dispT(d.ts,d.x&&((d.per&&d.per[d.per.length-1].into)||1))],['קבוצת אוכלוסייה',d.g],['תת קבוצה',subText(d)],['אוכלוסייה '+YEAR,fmt(d.p)],
+  const rows=(d.area?[['סוג יישוב',dispT(d.ts,d.x&&((d.per&&d.per[d.per.length-1].into)||1))],['מצב',d.gone?'לא קיים':d.g==='יהודי'?'הוקם מחדש':null],['אזור',d.area],['קבוצת אוכלוסייה',d.g],['תת קבוצה',subText(d)],['אוכלוסייה בעת הפינוי',d.pe?fmt(d.pe):null],['ויקיפדיה',!d.wiki?null:`<a href="https://he.wikipedia.org/wiki/${encodeURIComponent((d.wiki||'').replace(/ /g,'_'))}" target="_blank" rel="noopener" style="color:inherit">${d.wiki}</a>`]]:[['סוג יישוב',dispT(d.ts,d.x&&((d.per&&d.per[d.per.length-1].into)||1))],['קבוצת אוכלוסייה',d.g],['תת קבוצה',subText(d)],['אוכלוסייה '+YEAR,fmt(d.p)],
     ['שנת ייסוד',d.y?(d.ys?d.y+'* (היו הפסקות — ראו תקופות)':d.per?d.y+' (תקופה נוכחית)':d.y):(d.yn||'—')],['מחוז',d.d],['נפה',d.f],
-    ['מעמד',d.m],[d.m==='חלק ממועצה אזורית'?'מועצה אזורית':'רשות',d.k],['תנועה',d.o],["גובה ממוצע",d.h!=null?d.h+' מ\'':null],['סמל יישוב',d.id]]
+    ['מעמד',d.m],[d.m==='חלק ממועצה אזורית'?'מועצה אזורית':'רשות',d.k],['תנועה',d.o],["גובה ממוצע",d.h!=null?d.h+' מ\'':null],['סמל יישוב',d.id]])
     .filter(r=>r[1]!=null&&r[1]!=='');
   const hist=d.per?`<h4 style="margin:14px 0 6px;font-size:12px;font-weight:500;color:#5B636B">תקופות</h4>`+d.per.map(p=>`<div style="padding:3px 0"><span style="font-variant-numeric:tabular-nums">${p.b?`\u2066${p.a<=YMIN?'לפני 1870':p.a}–${p.b}\u2069`:`מ־${p.a<=YMIN?'לפני 1870':p.a} ועד היום`}</span> · ${p.n?p.n+' · ':''}${dispT(p.t.split(/\s*,\s*/),p.x&&(p.into||1))}${p.note?`<div style="color:#868E96;font-size:12px">${p.note}</div>`:''}</div>`).join(''):'';
-  card.querySelector('.body').innerHTML=`<h2>${d.n}</h2><div class="en">${d.en||(d.area?'יישוב שאינו קיים':'')}</div><dl>${rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</dl>${hist}`;
+  const popHist=d.pop?`<h4 style="margin:14px 0 6px;font-size:12px;font-weight:500;color:#5B636B">אוכלוסייה לפי שנים</h4>`+d.pop.map(([y,n])=>`<div style="padding:2px 0;font-variant-numeric:tabular-nums">${y} · ${fmt(n)}</div>`).join(''):'';
+  card.querySelector('.body').innerHTML=`<h2>${d.n}</h2><div class="en">${d.en||(d.area?'יישוב שאינו קיים':'')}</div><dl>${rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</dl>${hist}${popHist}`;
   card.style.display='block';
 }
 
