@@ -105,6 +105,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--ink);margin:0}
 <div id="bar2">
   <button class="chip" id="c-size">גודל לפי אוכלוסייה</button>
   <button class="chip" id="c-gone"><span style="display:inline-block;width:9px;height:9px;border:1.5px solid currentColor;border-radius:50%"></span> יישובים שאינם קיימים</button>
+  <button class="chip" id="c-isr" title="מ־1949 ואילך: בלי יישובים שלא היו תחת ישראל">רק יישובים ישראליים</button>
   <button class="chip" data-pop="p-year">שנת ייסוד <span class="car">▼</span></button>
   <button id="reset">איפוס</button>
   <div id="count"></div>
@@ -182,7 +183,7 @@ ROWS.forEach(d=>{ d.yr = d.y!=null ? d.y : (/^ותיק/.test(d.yn||'') ? YMIN : 
 const yl=v=>v<=YMIN?'לפני 1870':String(v);
 
 /* ---------- state ---------- */
-const S={ever:false, sgk:new Set(Object.entries(SUBS).flatMap(([g,l])=>l.map(x=>g+'|'+x))), gone:false, size:false,   /* both off by default (user) */ g:new Set(CATS.g.order), t:new Set(CATS.t.order), 
+const S={isr:false, ever:false, sgk:new Set(Object.entries(SUBS).flatMap(([g,l])=>l.map(x=>g+'|'+x))), gone:false, size:false,   /* both off by default (user) */ g:new Set(CATS.g.order), t:new Set(CATS.t.order), 
   y0:YMIN, y1:YMAX, yUnk:true, color:'sg', playing:false, when:null};
 
 const isMerged=d=>!!(d._p?d._p.x:d.x);   // merged into another locality: stays on the map, faded
@@ -194,8 +195,10 @@ function matchTypes(d,cur){
   d.per.forEach(p=>{ if(p.a<=Y) p.t.split(/\s*,\s*/).forEach(x=>all.add(x)); });
   cur.forEach(x=>all.add(x)); return [...all];
 }
+// 'only Israeli localities': from 1949 on, hide places that were not under Israel in the year on view (column ישראלי in the workbook)
+const foreign=d=>{ if(!S.isr||d.il==null) return false; const Y=S.when==null?9999:S.when; return Y>=1949&&(!d.il||Y<d.il); };
 function visible(d){
-  d._p=null;
+  d._p=null; if(foreign(d)) return false;
   if(!S.g.has(d.g)) return false;
   if(SUBS[d.g]&&!S.sgk.has(skey(d))) return false;
   if(S.when!=null){ // historical map: what existed in that year
@@ -398,6 +401,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ closePops(); sele
 
 // what a locality is in the year on view (null = did not exist then); everything counted in the menus follows the selected year
 function typesAt(d){
+  if(foreign(d)) return null;
   if(S.when==null) return (d.hide||(d.gone&&!S.gone&&!isMerged(d)))?null:matchTypes(d,d.ts);
   if(d.per){ const p=periodAt(d,S.when); return p?matchTypes(d,p.t.split(/\s*,\s*/)):null; }
   return (d.yr!=null&&d.yr<=S.when)?d.ts:null;
@@ -450,6 +454,7 @@ document.querySelector('#p-color .opts').innerHTML=COLORS.map(([k,l])=>`<label><
 document.querySelector('#p-color').addEventListener('change',e=>{ S.color=e.target.value; update(); });
 
 document.getElementById('c-adv').onclick=e=>{ e.stopPropagation(); closePops(); document.body.classList.toggle('adv'); document.getElementById('c-adv').classList.toggle('on',document.body.classList.contains('adv')); update(); };
+document.getElementById('c-isr').onclick=e=>{ e.stopPropagation(); S.isr=!S.isr; update(); };
 document.getElementById('c-gone').onclick=e=>{ e.stopPropagation(); S.gone=!S.gone; update(); };
 document.getElementById('c-size').onclick=e=>{ e.stopPropagation(); S.size=!S.size; update(); };
 
@@ -503,6 +508,7 @@ function update(){
   chip('color').classList.toggle('on',S.color!=='sg');   // 'sg' is the default colouring (user)
   document.getElementById('c-size').classList.toggle('on',S.size);
   document.getElementById('c-gone').classList.toggle('on',S.gone);
+  document.getElementById('c-isr').classList.toggle('on',S.isr);
   document.getElementById('y-from').textContent=yl(S.y0); document.getElementById('y-to').textContent=S.y1;
   const f=document.querySelector('.dual .fill'), span=YMAX-YMIN;
   f.style.right=((S.y0-YMIN)/span*100)+'%'; f.style.left=((YMAX-S.y1)/span*100)+'%';
@@ -513,14 +519,14 @@ function update(){
   document.getElementById('c-gone').style.display=S.when==null?'':'none';
   const n=ROWS.filter(visible).length;
   document.getElementById('count').innerHTML=S.when==null?`מוצגים <b>${fmt(n)}</b> מתוך ${fmt(ROWS.length)} יישובים`:`<b>${fmt(n)}</b> יישובים ב־${yl(S.when)}`;
-  document.getElementById('reset').style.display=(yOn||S.g.size<CATS.g.order.length||S.t.size<CATS.t.order.length||S.color!=='sg'||S.size||S.gone||S.ever||S.when!=null)?'inline':'none';
-  document.getElementById('c-adv').classList.toggle('dot',!document.body.classList.contains('adv')&&(S.size||S.gone||yOn));   // an advanced setting is active while the row is closed
+  document.getElementById('reset').style.display=(yOn||S.g.size<CATS.g.order.length||S.t.size<CATS.t.order.length||S.color!=='sg'||S.size||S.gone||S.isr||S.ever||S.when!=null)?'inline':'none';
+  document.getElementById('c-adv').classList.toggle('dot',!document.body.classList.contains('adv')&&(S.size||S.gone||S.isr||yOn));   // an advanced setting is active while the row is closed
   refreshCounts(); legend(); redraw();
 }
 document.getElementById('reset').onclick=e=>{ e.stopPropagation();
   ['g','t'].forEach(k=>{S[k]=new Set(CATS[k].order);}); S.ever=false; document.getElementById('t-ever').checked=false; S.sgk=new Set(Object.entries(SUBS).flatMap(([g,l])=>l.map(x=>g+'|'+x))); document.querySelectorAll('.pop .opts input[type=checkbox]').forEach(i=>i.checked=true);
   S.y0=YMIN;S.y1=YMAX;y0.value=YMIN;y1.value=YMAX;S.yUnk=true;document.getElementById('y-unk').checked=true;
-  S.color='sg'; document.querySelector('input[name=col][value=sg]').checked=true; S.size=false; S.gone=false; stopPlay(); S.when=null; wY.value=TODAY; update(); };
+  S.color='sg'; document.querySelector('input[name=col][value=sg]').checked=true; S.size=false; S.gone=false; S.isr=false; stopPlay(); S.when=null; wY.value=TODAY; update(); };
 
 document.getElementById('legend').onclick=e=>e.currentTarget.classList.toggle('open');
 function legend(){

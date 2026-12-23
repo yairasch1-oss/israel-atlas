@@ -44,6 +44,7 @@ for pl in rows('מקומות'):
     if pl['כוכבית']: o['ys']=1
     if pl['הערה לשנת ייסוד']: o['yn']=pl['הערה לשנת ייסוד']
     if pl['להסתיר בתצוגת היום']: o['hide']=1
+    if pl['ישראלי']!='': o['il']=0 if pl['ישראלי']=='לא' else int(pl['ישראלי'])   # 0 = never Israeli, year = Israeli from then
     ps=sorted(PER.get(pid,[]),key=lambda p:p['משנה'] if p['משנה']!='' else 0)
     if not ps: ERR.append((pl['שם'],'','אין תקופות')); continue
     per=[]
