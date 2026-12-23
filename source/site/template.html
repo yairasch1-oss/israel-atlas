@@ -167,7 +167,9 @@ const typeOk=ts=>{
   if(SECS.some(t=>S.t.has(t))&&!leavesN(ts).some(t=>S.t.has(t))) return false;
   return true; };
 const SUBS={'יהודי':['חילוני','דתי','חרדי','מעורב',UNK],'לא יהודי':['סוני','שיעי','בדואי','נוצרי',"צ'רקסי",'דרוזי','מעורב',UNK]};
-const skey=d=>d.g+'|'+(d.sg||UNK);
+// sub-group in the year on view: the count closest in time (today's value counts as 2015)
+const sgAt=d=>{ if(S.when==null||!d.rel) return d.sg; let b=d.sg&&d.sg!==UNK?[2015,d.sg]:null; d.rel.forEach(r=>{ if(!b||Math.abs(r[0]-S.when)<Math.abs(b[0]-S.when)) b=r; }); return b[1]; };
+const skey=d=>d.g+'|'+(sgAt(d)||UNK);
 // sub-group colours (user's scheme): Jews in blues, Muslims in greens, Druze yellow, Christians crimson. 'mixed' and 'unknown' share one neutral shade per group
 const SGC={'יהודי|חילוני':'#1FD1FF','יהודי|מעורב':'#3B82D6','יהודי|דתי':'#1D4596','יהודי|חרדי':'#0A1640',
   'לא יהודי|סוני':'#1E7B34','לא יהודי|שיעי':'#0B4630','לא יהודי|בדואי':'#A9A552',"לא יהודי|צ'רקסי":'#B9E82B','לא יהודי|מעורב':'#5DB075','לא יהודי|דרוזי':'#F59F00','לא יהודי|נוצרי':'#C2143D'};
@@ -237,7 +239,7 @@ ROWS.forEach(d=>{ const pp=d.p||d.pe; d.r0 = pp ? Math.sqrt(pp) : 0; });
 // population in year Y: between two censuses it changes gradually; outside them, the nearest one up to 10 years away
 function popAt(d,Y){
   const a=d.pop; if(!a||!a.length) return null;
-  if(Y<=a[0][0]) return a[0][0]-Y<=10?a[0][1]:null;
+  if(Y<=a[0][0]) return a[0][0]-Y<=(Y>=1948?13:10)?a[0][1]:null;   // 13: places founded 1948-51 are first counted in 1961
   const l=a[a.length-1]; if(Y>=l[0]) return Y-l[0]<=10?l[1]:null;
   for(let i=1;i<a.length;i++) if(Y<=a[i][0]){ const [y0,p0]=a[i-1],[y1,p1]=a[i]; return Math.round(p0+(p1-p0)*(Y-y0)/(y1-y0)); }
   return null;
@@ -265,7 +267,8 @@ function draw(){
   ctx.setLineDash([3,3]); ctx.strokeStyle='#C9CDD0'; ctx.lineWidth=.8;
   ctx.beginPath(); GEO.lines.forEach(r=>path([r])); ctx.stroke(); ctx.setLineDash([]);
 
-  VIS=ROWS.filter(visible).sort((a,b)=>(b.p||0)-(a.p||0));
+  VIS=ROWS.filter(visible); const pv=S.when==null?d=>d.p||0:d=>popAt(d,S.when)||0;
+  VIS.forEach(d=>d._n=pv(d)); VIS.sort((a,b)=>b._n-a._n);   // small dots are drawn over big ones
   const strokeW=Math.min(1,.5*Math.pow(view.s/baseS,.3));
   for(const d of VIS){
     const [x,y]=d._p&&d._p.lat?px(d._p.lon,d._p.lat):px(d.lon,d.lat); if(x<-40||y<-40||x>W+40||y>H+40){d._x=null;continue;}
@@ -371,7 +374,7 @@ function select(d){
     ['מעמד',d.m],[d.m==='חלק ממועצה אזורית'?'מועצה אזורית':'רשות',d.k],['תנועה',d.o],["גובה ממוצע",d.h!=null?d.h+' מ\'':null],['סמל יישוב',d.id]])
     .filter(r=>r[1]!=null&&r[1]!=='');
   const hist=d.per?`<h4 style="margin:14px 0 6px;font-size:12px;font-weight:500;color:#5B636B">תקופות</h4>`+d.per.map(p=>`<div style="padding:3px 0"><span style="font-variant-numeric:tabular-nums">${p.b?`\u2066${p.a<=YMIN?'לפני 1870':p.a}–${p.b}\u2069`:`מ־${p.a<=YMIN?'לפני 1870':p.a} ועד היום`}</span> · ${p.n?p.n+' · ':''}${dispT(p.t.split(/\s*,\s*/),p.x&&(p.into||1))}${p.note?`<div style="color:#868E96;font-size:12px">${p.note}</div>`:''}</div>`).join(''):'';
-  const popHist=d.pop?`<h4 style="margin:14px 0 6px;font-size:12px;font-weight:500;color:#5B636B">אוכלוסייה לפי שנים</h4>`+d.pop.map(([y,n])=>`<div style="padding:2px 0;font-variant-numeric:tabular-nums">${y} · ${fmt(n)}</div>`).join(''):'';
+  const popHist=d.pop?`<h4 style="margin:14px 0 6px;font-size:12px;font-weight:500;color:#5B636B">אוכלוסייה לפי שנים</h4>`+d.pop.map(([y,n])=>`<div style="padding:2px 0;font-variant-numeric:tabular-nums">${y} · ${fmt(n)}${(r=>r?' · '+r[1]+(r[2]?` (בעיקר ${r[2]})`:''):'')((d.rel||[]).find(r=>r[0]===y))}</div>`).join(''):'';
   card.querySelector('.body').innerHTML=`<h2>${d.n}</h2><div class="en">${d.en||(d.area?'יישוב שאינו קיים':'')}</div><dl>${rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join('')}</dl>${hist}${popHist}`;
   card.style.display='block';
 }

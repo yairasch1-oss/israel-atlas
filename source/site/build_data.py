@@ -25,10 +25,11 @@ num=lambda v:None if v=='' else int(v)
 PER=collections.defaultdict(list)
 for p in rows('תקופות'): PER[str(p['מזהה'])].append(p)
 # population by census year (sheet אוכלוסייה); rows marked לבדיקה, or counted together with a neighbour, stay in the workbook only
-POP=collections.defaultdict(list)
+POP=collections.defaultdict(list); REL=collections.defaultdict(list)
 for r in (rows('אוכלוסייה') if 'אוכלוסייה' in wb.sheetnames else []):
     if 'לבדיקה' in str(r['הערה']) or 'סמוך' in str(r['הערה']): continue
     POP[str(r['מזהה'])].append([int(r['שנה']),int(r['סך הכול'])])
+    if r['תת קבוצה']: REL[str(r['מזהה'])].append([int(r['שנה']),r['תת קבוצה'],r['בעיקר']])
 out=[]
 K={'שם באנגלית':'en','קבוצת אוכלוסייה':'g','תת קבוצה':'sg','בעיקר':'sm','אוכלוסייה':'p','אוכלוסייה בעת הפינוי':'pe','מחוז':'d','נפה':'f',
    'מעמד מוניציפלי':'m','רשות / מועצה':'k','השתייכות ארגונית':'o',"גובה (מ')":'h','אזור':'area','ערך בוויקיפדיה':'wiki',
@@ -39,6 +40,7 @@ for pl in rows('מקומות'):
         if pl.get(c,'')!='': o[k]=pl[c]
     if pl['שנת ייסוד']!='': o['y']=int(pl['שנת ייסוד'])
     if pid in POP: o['pop']=sorted(POP[pid])
+    if pid in REL and o.get('g')=='לא יהודי': o['rel']=sorted(REL[pid])   # sub-group as counted in that year
     if pl['כוכבית']: o['ys']=1
     if pl['הערה לשנת ייסוד']: o['yn']=pl['הערה לשנת ייסוד']
     if pl['להסתיר בתצוגת היום']: o['hide']=1
