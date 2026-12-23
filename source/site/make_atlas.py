@@ -141,7 +141,7 @@ let READY=false, LASTKEY='';
 const FADE={'fill-color':'#E4E2DB','fill-opacity':['interpolate',['linear'],['zoom'],6,.9,9,.75,10.5,.35,11.5,0]};   // fades out at street scale, where the Natural Earth edges are too rough
 function addOverlays(){
   const poly=(rings,k)=>({type:'Feature',properties:{k:k||''},geometry:{type:'Polygon',coordinates:rings}});
-  map.addSource('nb',{type:'geojson',data:{type:'FeatureCollection',features:[...GEO.nb2,[[[-30,0],[100,0],[100,65],[-30,65],[-30,0]],[[27,24.5],[27,37.3249],[43,37.3249],[43,24.5],[27,24.5]]]].map(r=>poly(r))}});   // the last one: everything beyond the edge of our neighbours data
+  map.addSource('nb',{type:'geojson',data:{type:'FeatureCollection',features:[...GEO.nb2,...GEO.far].map(r=>poly(r))}});   // far = everything beyond our neighbours data (Iraq, Cyprus, Turkey…), for the farther zoom
   map.addLayer({id:'nb-fade',type:'fill',source:'nb',maxzoom:12,paint:FADE},'water');
   const zf=[]; Object.entries(GEO.zones).forEach(([k,ps])=>ps.forEach(r=>zf.push(poly(r,k))));
   map.addSource('zones',{type:'geojson',data:{type:'FeatureCollection',features:zf}});
@@ -176,7 +176,7 @@ rep("/* ---------- projection & view (MapLibre) ---------- */",STYLE+"\n/* -----
 assert 'view.' not in T and 'baseS' not in T, [m.start() for m in re.finditer(r'view\.|baseS',T)][:5]
 _g=json.load(open(os.path.join(HERE,'geo.json')))
 _g['arm']=json.load(open(os.path.join(HERE,'armistice.json')))
-out=T.replace('/*GEO*/null',json.dumps({k:_g[k] for k in ('nb2','zones','arm')},separators=(',',':'))).replace('/*DATA*/null',open(os.path.join(HERE,'data.json')).read())
+out=T.replace('/*GEO*/null',json.dumps({k:_g[k] for k in ('nb2','far','zones','arm')},separators=(',',':'))).replace('/*DATA*/null',open(os.path.join(HERE,'data.json')).read())
 open(os.path.join(ROOT,'index.html'),'w',encoding='utf-8').write(out)
 # syntax check of the inline script
 s=out[out.rindex('<script>')+8:out.rindex('</script>')]
