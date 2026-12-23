@@ -24,9 +24,9 @@ old_view=T[T.index('/* ---------- projection & view ---------- */'):T.index('ROW
 T=T.replace(old_view,'''/* ---------- projection & view (MapLibre) ---------- */
 const cv=document.getElementById('map'), ctx=cv.getContext('2d');
 let W=0,H=0,DPR=1, Z0=7.3;
-const BOUNDS=[[34.2,29.45],[35.95,33.42]], PAD={top:92,bottom:28,left:28,right:28};
+const BOUNDS=[[34.2,29.49],[35.95,33.34]], PAD={top:56+66,bottom:66,left:28,right:28};   // about 15 mm of screen above (under the 56px bar) and below the country
 const map=new maplibregl.Map({container:'gl', style:BASESTYLE, bounds:BOUNDS, fitBoundsOptions:{padding:PAD},
-  minZoom:5.5, maxZoom:17, maxBounds:[[30,27],[40,36]], attributionControl:false, dragRotate:false, pitchWithRotate:false, touchPitch:false});
+  minZoom:5, maxZoom:17, maxBounds:[[5,12],[65,48]], attributionControl:false, dragRotate:false, pitchWithRotate:false, touchPitch:false});
 map.touchZoomRotate.disableRotation();
 Z0=map.getZoom();
 const px=(lon,lat)=>{ const p=map.project([lon,lat]); return [p.x,p.y]; };
@@ -141,7 +141,7 @@ let READY=false, LASTKEY='';
 const FADE={'fill-color':'#E4E2DB','fill-opacity':['interpolate',['linear'],['zoom'],6,.9,9,.75,10.5,.35,11.5,0]};   // fades out at street scale, where the Natural Earth edges are too rough
 function addOverlays(){
   const poly=(rings,k)=>({type:'Feature',properties:{k:k||''},geometry:{type:'Polygon',coordinates:rings}});
-  map.addSource('nb',{type:'geojson',data:{type:'FeatureCollection',features:GEO.nb2.map(r=>poly(r))}});
+  map.addSource('nb',{type:'geojson',data:{type:'FeatureCollection',features:[...GEO.nb2,[[[-30,0],[100,0],[100,65],[-30,65],[-30,0]],[[27,24.5],[27,37.3249],[43,37.3249],[43,24.5],[27,24.5]]]].map(r=>poly(r))}});   // the last one: everything beyond the edge of our neighbours data
   map.addLayer({id:'nb-fade',type:'fill',source:'nb',maxzoom:12,paint:FADE},'water');
   const zf=[]; Object.entries(GEO.zones).forEach(([k,ps])=>ps.forEach(r=>zf.push(poly(r,k))));
   map.addSource('zones',{type:'geojson',data:{type:'FeatureCollection',features:zf}});
