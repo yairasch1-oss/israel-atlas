@@ -146,8 +146,8 @@ const fmt=n=>n==null?'—':n.toLocaleString('he-IL');
 /* ---------- categories ---------- */
 const UNK='לא ידוע';
 const CATS={
-  t:{label:'גודל ומעמד',order:['עיר','מועצה מקומית','עיירה','יישוב','כפר','מחנה פליטים','קיבוץ','קיבוץ דתי','קיבוץ תק"מ','קיבוץ שומר צעיר','מושב','מושב דתי','מושב שיתופי','התנחלות','שבט בדואי','מושבה','מושבת ברון','מושבת יק"א','יישוב מוסדי','היאחזות נח"ל','מעברה','ללא אופי'],
-     color:{'עיר':'#1E2328','מועצה מקומית':'#6B7280','עיירה':'#9AA3AD','יישוב':'#1C7ED6','כפר':'#B08900','קיבוץ':'#D9480F','קיבוץ דתי':'#7F2704','קיבוץ תק"מ':'#F76707','קיבוץ שומר צעיר':'#FFA94D','מושב':'#2F9E44','מושב דתי':'#1B5E20','מושב שיתופי':'#94D82D','התנחלות':'#C92A2A','שבט בדואי':'#D6336C','מושבה':'#8F5B34','מושבת ברון':'#5C3A21','מושבת יק"א':'#C08A4A','יישוב מוסדי':'#7048E8','היאחזות נח"ל':'#0B7285','מעברה':'#E8A33D','מחנה פליטים':'#7950F2','ללא אופי':'#CED4DA'}},
+  t:{label:'סוג יישוב',order:['עיר','מועצה מקומית','עיירה','יישוב','כפר','מחנה פליטים','קיבוץ','קיבוץ דתי','קיבוץ תק"מ','קיבוץ שומר צעיר','מושב','מושב דתי','מושב שיתופי','התנחלות','שבט בדואי','מושבה','מושבת ברון','מושבת יק"א','יישוב מוסדי','היאחזות נח"ל','מעברה'],
+     color:{'עיר':'#1E2328','מועצה מקומית':'#6B7280','עיירה':'#6B7280','יישוב':'#1C7ED6','כפר':'#B08900','קיבוץ':'#D9480F','קיבוץ דתי':'#7F2704','קיבוץ תק"מ':'#F76707','קיבוץ שומר צעיר':'#FFA94D','מושב':'#2F9E44','מושב דתי':'#1B5E20','מושב שיתופי':'#94D82D','התנחלות':'#C92A2A','שבט בדואי':'#D6336C','מושבה':'#8F5B34','מושבת ברון':'#5C3A21','מושבת יק"א':'#C08A4A','יישוב מוסדי':'#7048E8','היאחזות נח"ל':'#0B7285','מעברה':'#E8A33D','מחנה פליטים':'#6B5310'}},
   sg:{label:'תת קבוצה',order:['חילוני','דתי','חרדי','סוני','שיעי','בדואי','נוצרי',"צ'רקסי",'דרוזי','מעורב',UNK],
      color:{}},   // colours depend on the group too: SGC below
   g:{label:'קבוצת אוכלוסייה',order:['יהודי','לא יהודי','מעורב',UNK],
@@ -156,18 +156,15 @@ const CATS={
 const PRIM=['עיר','מועצה מקומית','עיירה','יישוב','כפר','מחנה פליטים'];   // primary: size / status (first type)
 const TSUB={'קיבוץ':['קיבוץ דתי','קיבוץ תק"מ','קיבוץ שומר צעיר'],'מושב':['מושב דתי','מושב שיתופי'],'מושבה':['מושבת ברון','מושבת יק"א']};
 const SECS=CATS.t.order.filter(t=>!PRIM.includes(t)), TPAR={}; Object.entries(TSUB).forEach(([p,l])=>l.forEach(x=>TPAR[x]=p));
-CATS.cat={label:'קטגוריה',order:SECS,color:CATS.t.color};
+const TLAB={'עיירה':'עיירה (פלסטינית)','מועצה מקומית':'מועצה מקומית (ישראלית)'}, tlab=k=>TLAB[k]||k;   // names in the menu and the legend; the data keeps the plain values
 // secondary categories that decide the filter: the most specific ones (a kibbutz with a sub-category is matched by its sub-category)
 const leaves=ts=>{ const sec=ts.filter(t=>!PRIM.includes(t)); return sec.filter(t=>!(TSUB[t]&&TSUB[t].some(x=>sec.includes(x)))); };
 const dispT=(ts,x)=>ts.filter(t=>!(TSUB[t]&&TSUB[t].some(y=>ts.includes(y)))).join(' · ')+(x?' · חלק מ־'+(typeof x==='string'?x:'יישוב אחר'):'');
-// filter: status AND character; a place with several values passes if one is ticked; a section with nothing ticked does not filter.
-// A place with no special character counts as 'ללא אופי'.
-const NOTR='ללא אופי';
-const leavesN=ts=>{ const l=leaves(ts); return l.length?l:[NOTR]; };
-const typeOk=ts=>{
-  if(PRIM.some(t=>S.t.has(t))&&!ts.some(t=>PRIM.includes(t)&&S.t.has(t))) return false;
-  if(SECS.some(t=>S.t.has(t))&&!leavesN(ts).some(t=>S.t.has(t))) return false;
-  return true; };
+// every place has a type (user, Dec 2026): its special type (kibbutz, moshava…), or else simply its status (city, village…).
+// a city or a local council counts as such even when it also has a special type, e.g. Ariel = city + settlement.
+const kindsOf=ts=>{ const l=leaves(ts); return l.length?[...ts.filter(t=>t==='עיר'||t==='מועצה מקומית'),...l]:ts; };
+const kindColor=ts=>leaves(ts)[0]||ts[0];            // the one type that sets the colour
+const typeOk=ks=>ks.some(t=>S.t.has(t));             // shown if any of its types is ticked
 const SUBS={'יהודי':['חילוני','דתי','חרדי','מעורב',UNK],'לא יהודי':['סוני','שיעי','בדואי','נוצרי',"צ'רקסי",'דרוזי','מעורב',UNK]};
 // sub-group in the year on view: the count closest in time (today's value counts as 2015)
 const sgAt=d=>{ if(S.when==null||!d.rel) return d.sg; let b=d.sg&&d.sg!==UNK?[2015,d.sg]:null; d.rel.forEach(r=>{ if(!b||Math.abs(r[0]-S.when)<Math.abs(b[0]-S.when)) b=r; }); return b[1]; };
@@ -190,10 +187,10 @@ const isMerged=d=>!!(d._p?d._p.x:d.x);   // merged into another locality: stays 
 function periodAt(d,Y){ return d.per.find(p=>p.a<=Y&&(p.b==null||Y<p.b)); }
 // types to match: what the place is in the year on view, or (S.ever) everything it has been up to that year
 function matchTypes(d,cur){
-  if(!S.ever||!d.per) return cur;
-  const Y=S.when==null?9999:S.when, all=new Set();
-  d.per.forEach(p=>{ if(p.a<=Y) p.t.split(/\s*,\s*/).forEach(x=>all.add(x)); });
-  cur.forEach(x=>all.add(x)); return [...all];
+  if(!S.ever||!d.per) return kindsOf(cur);
+  const Y=S.when==null?9999:S.when, all=new Set(kindsOf(cur));
+  d.per.forEach(p=>{ if(p.a<=Y) kindsOf(p.t.split(/\s*,\s*/)).forEach(x=>all.add(x)); });
+  return [...all];
 }
 // 'only Israeli localities': from 1949 on, hide places that were not under Israel in the year on view (column ישראלי in the workbook)
 const foreign=d=>{ if(!S.isr||d.il==null) return false; const Y=S.when==null?9999:S.when; return Y>=1949&&(!d.il||Y<d.il); };
@@ -204,7 +201,7 @@ function visible(d){
   if(S.when!=null){ // historical map: what existed in that year
     if(d.per){ const p=periodAt(d,S.when); if(!p) return false; d._p=p;
       if(!typeOk(matchTypes(d,p.t.split(/\s*,\s*/)))) return false; }
-    else { if(d.yr==null||d.yr>S.when) return false; if(!typeOk(d.ts)) return false; }
+    else { if(d.yr==null||d.yr>S.when) return false; if(!typeOk(kindsOf(d.ts))) return false; }
     const fy=Math.max(YMIN,d._p?d._p.a:d.yr); return fy>=S.y0 && fy<=S.y1;   // periods from 1800 = 'before 1870'
   }
   if(d.hide) return false;
@@ -218,8 +215,7 @@ function yearColor(y){ if(y==null) return '#CED4DA'; return ERAS.find(e=>y<=e[0]
 function dotColor(d){
   if(S.color==='none') return '#1E2328';
   if(S.color==='y') return yearColor(d._p?d._p.a:d.yr);
-  if(S.color==='t'&&d._p) return CATS.t.color[d._p.t.split(/\s*,\s*/)[0]]||'#ADB5BD';
-  if(S.color==='cat'){ const l=leaves(d._p?d._p.t.split(/\s*,\s*/):d.ts); return l.length?CATS.t.color[l[0]]:'#CED4DA'; }
+  if(S.color==='t') return CATS.t.color[kindColor(d._p?d._p.t.split(/\s*,\s*/):d.ts)]||'#ADB5BD';
   if(S.color==='sg') return sgColor(d);
   return CATS[S.color].color[d[S.color]]||'#ADB5BD';
 }
@@ -404,9 +400,9 @@ function typesAt(d){
   if(foreign(d)) return null;
   if(S.when==null) return (d.hide||(d.gone&&!S.gone&&!isMerged(d)))?null:matchTypes(d,d.ts);
   if(d.per){ const p=periodAt(d,S.when); return p?matchTypes(d,p.t.split(/\s*,\s*/)):null; }
-  return (d.yr!=null&&d.yr<=S.when)?d.ts:null;
+  return (d.yr!=null&&d.yr<=S.when)?kindsOf(d.ts):null;
 }
-function countBy(key){ const m={}; ROWS.forEach(d=>{ const ts=typesAt(d); if(!ts) return; (key==='t'?(leaves(ts).length?ts:[...ts,NOTR]):[d[key]]).forEach(v=>m[v]=(m[v]||0)+1); }); return m; }
+function countBy(key){ const m={}; ROWS.forEach(d=>{ const ts=typesAt(d); if(!ts) return; (key==='t'?new Set([...ts,...ts.map(t=>TPAR[t]).filter(Boolean)]):[d[key]]).forEach(v=>m[v]=(m[v]||0)+1); }); return m; }
 function buildChecks(id,key){
   const p=document.getElementById(id), box=p.querySelector('.opts');
   box.innerHTML=CATS[key].order.map(k=>`<label data-k="${k}"><input type="checkbox" value="${k}" checked><span class="sw" style="background:${CATS[key].color[k]}"></span>${k}<span class="n"></span></label>`).join('');
@@ -427,9 +423,9 @@ document.getElementById('t-ever').onchange=e=>{ S.ever=e.target.checked; update(
 (function buildTypes(){
   const p=document.getElementById('p-type'), box=p.querySelector('.opts');
   const q=k=>k.replace(/"/g,'&quot;');
-  const lab=(k,sub)=>`<label data-k="${q(k)}"${sub?' class="sub" style="padding-inline-start:22px;font-size:12.5px"':''}><input type="checkbox" value="${q(k)}" checked><span class="sw" style="background:${CATS.t.color[k]}${sub?';width:8px;height:8px':''}"></span>${k}<span class="n"></span></label>`;
+  const lab=(k,sub)=>`<label data-k="${q(k)}"${sub?' class="sub" style="padding-inline-start:22px;font-size:12.5px"':''}><input type="checkbox" value="${q(k)}" checked><span class="sw" style="background:${CATS.t.color[k]}${sub?';width:8px;height:8px':''}"></span>${tlab(k)}<span class="n"></span></label>`;
   const hd=t=>`<div style="font-size:11.5px;color:#868E96;margin:6px 2px 2px">${t}</div>`;
-  box.innerHTML=hd('גודל ומעמד')+PRIM.map(k=>lab(k)).join('')+hd('קטגוריה')+SECS.filter(k=>!TPAR[k]).map(k=>lab(k)+(TSUB[k]||[]).map(x=>lab(x,1)).join('')).join('');
+  box.innerHTML=hd('גודל ומעמד')+PRIM.map(k=>lab(k)).join('')+hd('סוג')+SECS.filter(k=>!TPAR[k]).map(k=>lab(k)+(TSUB[k]||[]).map(x=>lab(x,1)).join('')).join('');
   box.addEventListener('change',e=>{ const k=e.target.value, on=e.target.checked;
     [k,...(TSUB[k]||[])].forEach(x=>{ on?S.t.add(x):S.t.delete(x); box.querySelector(`input[value="${CSS.escape(x)}"]`).checked=on; }); update(); });
   p.querySelectorAll('[data-all],[data-none]').forEach(b=>b.onclick=()=>{
@@ -449,7 +445,7 @@ document.getElementById('t-ever').onchange=e=>{ S.ever=e.target.checked; update(
     box.querySelectorAll('input').forEach(i=>{ i.checked=all; i.indeterminate=false; if(i.dataset.sub) all?S.sgk.add(i.dataset.sub):S.sgk.delete(i.dataset.sub); else all?S.g.add(i.value):S.g.delete(i.value); }); update(); });
 })();
 
-const COLORS=[['none','אחיד'],['t','גודל ומעמד'],['cat','קטגוריה'],['g','קבוצת אוכלוסייה'],['sg','תת קבוצה'],['y','שנת ייסוד']];
+const COLORS=[['none','אחיד'],['t','סוג יישוב'],['g','קבוצת אוכלוסייה'],['sg','תת קבוצה'],['y','שנת ייסוד']];
 document.querySelector('#p-color .opts').innerHTML=COLORS.map(([k,l])=>`<label><input type="radio" name="col" value="${k}" ${k===S.color?'checked':''}> ${l}</label>`).join('');
 document.querySelector('#p-color').addEventListener('change',e=>{ S.color=e.target.value; update(); });
 
@@ -529,6 +525,7 @@ document.getElementById('reset').onclick=e=>{ e.stopPropagation();
   S.color='sg'; document.querySelector('input[name=col][value=sg]').checked=true; S.size=false; S.gone=false; S.isr=false; stopPlay(); S.when=null; wY.value=TODAY; update(); };
 
 document.getElementById('legend').onclick=e=>e.currentTarget.classList.toggle('open');
+const VISROWS=()=>ROWS.filter(visible);
 function legend(){
   const el=document.getElementById('legend');
   if(S.color==='none'){ el.style.display='none'; return; }
@@ -541,8 +538,12 @@ function legend(){
       const mix=n[g+'|מעורב'], unk=n[g+'|'+UNK], r=l.filter(x=>x!==UNK&&x!=='מעורב'&&n[g+'|'+x]).map(x=>row(SGC[g+'|'+x],x)).join('')+(mix||unk?row(SGC[g+'|מעורב'],mix&&unk?'מעורב או לא ידוע':mix?'מעורב':UNK):'');
       return r?`<div style="margin:6px 0 2px;color:#5B636B">${g}</div>`+r:''; }).join('')+(n['מעורב|'+UNK]?'<div style="margin-top:6px"></div>'+row(CATS.g.color['מעורב'],'יהודי ולא יהודי יחד'):'');
   } else {
-    const c=CATS[S.color], cnt=countBy(S.color==='cat'?'t':S.color);
-    el.innerHTML=`<h4>${c.label}</h4>`+c.order.filter(k=>cnt[k]&&(S.color!=='t'||PRIM.includes(k))).map(k=>`<div class="row"${TPAR[k]&&S.color==='cat'?' style="padding-inline-start:14px"':''}><span class="sw" style="background:${c.color[k]}"></span>${k}</div>`).join('')
+    const c=CATS[S.color], row=(k,sub)=>`<div class="row"${sub?' style="padding-inline-start:14px"':''}><span class="sw" style="background:${c.color[k]}"></span>${tlab(k)}</div>`;
+    if(S.color==='t'){                 // status and type together; only what is actually painted in the year on view
+      const n={}; VISROWS().forEach(d=>n[kindColor(d._p?d._p.t.split(/\s*,\s*/):d.ts)]=1);
+      const hd=t=>`<div style="margin:6px 0 2px;color:#5B636B">${t}</div>`, part=(t,l)=>l.length?hd(t)+l.map(k=>row(k,TPAR[k]&&n[TPAR[k]])).join(''):'';
+      el.innerHTML='<h4>סוג יישוב</h4>'+part('גודל ומעמד',PRIM.filter(k=>n[k]))+part('סוג',SECS.filter(k=>n[k]));
+    } else { const cnt=countBy(S.color); el.innerHTML=`<h4>${c.label}</h4>`+c.order.filter(k=>cnt[k]).map(k=>row(k)).join(''); }
   }
   el.style.display='block';
 }
